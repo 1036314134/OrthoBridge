@@ -1,4 +1,12 @@
-"""OrthoBridge: Drift-Free Orthogonal Gauss-Markov Bridging with Exact Indexing."""
+"""OrthoBridge: Drift-Free Orthogonal Gauss-Markov Bridging with Exact Indexing.
+
+Public entry points cover three areas:
+- Core imputation: ``OrthoBridgeIndex``, ``ortho_bridge_repair``, and the
+  visible-only ``ortho_baseline``.
+- Two-anchor control: ``JointBridgeIndex`` and ``joint_bridge_repair``.
+- Benchmark protocol: dataset loading, deterministic masking, shrinkage
+  calibration, raw-scale restoration, and error metrics.
+"""
 
 from .joint_bridge import BridgeRepairResult, JointBridgeIndex, joint_bridge_repair
 from .ortho_bridge import (
