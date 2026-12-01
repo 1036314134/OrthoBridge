@@ -5,7 +5,10 @@
   "split_ratio": "70/10/20",
   "archive_file": "orthobridge_datasets_uv512.npz",
   "archive_sha256": "38d4fdbfb9fa53e1033bb145ca57d34be488e61f3ca8cbc84d012a5d04be6d83",
+  "mv_archive_file": "orthobridge_datasets_mv512.npz",
+  "mv_archive_sha256": "6528415c2d73cdba5b77ddbee4a8b36d022c62f7fa7b2ba5ea4eae692968fb60",
   "principal_benchmark_count": 20,
+  "multivariate_benchmark_count": 10,
   "natural_missing_count": 5,
   "total_series_count": 21,
   "datasets": [
@@ -76,7 +79,19 @@
       "source_record_key": "ETTh1",
       "channel_index": 0,
       "float64_sha256": "52763a7f451a79dd38dd091495847a9cd8dbee03c7c3a863cea2f61fbda795d8",
-      "citation": "Zhou et al., AAAI 2021 (Informer)"
+      "citation": "Zhou et al., AAAI 2021 (Informer)",
+      "in_multivariate_10": true,
+      "mv_channels": 7,
+      "mv_channel_names": [
+        "OT",
+        "HUFL",
+        "HULL",
+        "MUFL",
+        "MULL",
+        "LUFL",
+        "LULL"
+      ],
+      "mv_float64_sha256": "a46cbfb4ca271077d051c1c060db2156a5a0d45ac2b76354abf87ee8b1625bd2"
     },
     {
       "dataset_id": "fev_proenfo_gfc17",
@@ -145,7 +160,14 @@
       "source_record_key": "NH",
       "channel_index": 0,
       "float64_sha256": "0fd8ce4fec2f8fcf20ee136dd03b5b2e8b233ca7998a83b643591f57bbbbb7bd",
-      "citation": "Hong et al., Int. J. Forecasting 2019 (GEFCom2017)"
+      "citation": "Hong et al., Int. J. Forecasting 2019 (GEFCom2017)",
+      "in_multivariate_10": true,
+      "mv_channels": 2,
+      "mv_channel_names": [
+        "target",
+        "airtemperature"
+      ],
+      "mv_float64_sha256": "895d125d730bca5198ad16ed0e235b80ddb42636bda9d37f1a32469bf9e45b67"
     },
     {
       "dataset_id": "fev_ercot_1h",
@@ -220,7 +242,8 @@
       "source_record_key": "COAST",
       "channel_index": 0,
       "float64_sha256": "ce69cbb8e329fbe6387b3a77666230166c008f9cb3465457a7eb8488f88223b8",
-      "citation": "Shchur et al., arXiv:2509.26468 (fev-bench)"
+      "citation": "Shchur et al., arXiv:2509.26468 (fev-bench)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "monash_australian_electricity_demand",
@@ -295,7 +318,8 @@
       "source_record_key": "3",
       "channel_index": 0,
       "float64_sha256": "b33b6157a05aecdee59003f2138deac2f1a37abbffd519de48d481d6a752f5aa",
-      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)"
+      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "fev_kdd_cup_2022_30t",
@@ -358,7 +382,22 @@
       "source_record_key": "58",
       "channel_index": 0,
       "float64_sha256": "c433775dd220fe70cc3938c5b85c54f7532ab8c41b5f2fd1cf8b1848a8b832cf",
-      "citation": "Zhou et al., Scientific Data 2024 (SDWPF)"
+      "citation": "Zhou et al., Scientific Data 2024 (SDWPF)",
+      "in_multivariate_10": true,
+      "mv_channels": 10,
+      "mv_channel_names": [
+        "Patv",
+        "Wspd",
+        "Wdir",
+        "Etmp",
+        "Itmp",
+        "Ndir",
+        "Pab1",
+        "Pab2",
+        "Pab3",
+        "Prtv"
+      ],
+      "mv_float64_sha256": "a39d3033b3c83cc6a9123d010eb39a9367789ba7366856a8195d82b10a72d362"
     },
     {
       "dataset_id": "fev_solar_with_weather_1h",
@@ -433,7 +472,22 @@
       "source_record_key": "0",
       "channel_index": 0,
       "float64_sha256": "e270f0b7ec7997d283a215e42c3ff4bab9f277cc111da80c1e92e24a56febd35",
-      "citation": "Shchur et al., arXiv:2509.26468 (fev-bench)"
+      "citation": "Shchur et al., arXiv:2509.26468 (fev-bench)",
+      "in_multivariate_10": true,
+      "mv_channels": 10,
+      "mv_channel_names": [
+        "target",
+        "global_horizontal_irradiance",
+        "temp",
+        "pressure",
+        "humidity",
+        "wind_speed",
+        "rain_1h",
+        "snow_1h",
+        "clouds_all",
+        "day_length"
+      ],
+      "mv_float64_sha256": "d48051363ff260e46739e4d7fabf3d0006903151af6743f26238809c78884887"
     },
     {
       "dataset_id": "australian_wind_farms_minutely",
@@ -508,7 +562,8 @@
       "source_record_key": "171",
       "channel_index": 0,
       "float64_sha256": "02236ce4b1ed90d282de8107af63ce8db23e1605c42e87195b3d9188690d1186",
-      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)"
+      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "monash_solar_4_seconds",
@@ -583,7 +638,8 @@
       "source_record_key": "0",
       "channel_index": 0,
       "float64_sha256": "06a1d70e3d7191d33960cfc7334de46e264ed7124fb2a7f4c376dd135518c966",
-      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)"
+      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "jena_weather_hourly",
@@ -637,7 +693,33 @@
       "source_record_key": "0",
       "channel_index": 2,
       "float64_sha256": "eade095e484da29a428f176c313068c9b4b552ae3912ac0d1a854b7ff660ca3b",
-      "citation": "Aksu et al., arXiv:2410.10393 (GIFT-Eval)"
+      "citation": "Aksu et al., arXiv:2410.10393 (GIFT-Eval)",
+      "in_multivariate_10": true,
+      "mv_channels": 21,
+      "mv_channel_names": [
+        "target_2",
+        "target_0",
+        "target_1",
+        "target_3",
+        "target_4",
+        "target_5",
+        "target_6",
+        "target_7",
+        "target_8",
+        "target_9",
+        "target_10",
+        "target_11",
+        "target_12",
+        "target_13",
+        "target_14",
+        "target_15",
+        "target_16",
+        "target_17",
+        "target_18",
+        "target_19",
+        "target_20"
+      ],
+      "mv_float64_sha256": "5065ba8c9787aac81a30bf07468ea3f23070fb987b06b28a17c8219fb1627404"
     },
     {
       "dataset_id": "monash_kdd_cup_2018",
@@ -697,7 +779,8 @@
       "source_record_key": "190",
       "channel_index": 0,
       "float64_sha256": "56287149e22f688f8bb1392c8ac7a256a219d2f7228f417cf04132c94e7d0792",
-      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)"
+      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "monash_oikolab_weather",
@@ -772,7 +855,8 @@
       "source_record_key": "4",
       "channel_index": 0,
       "float64_sha256": "8b5e14f806e3ae1159d55d4ac2f15c93f2108d59012c7d62e85832e8e9da491e",
-      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)"
+      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "seattle_loop_hourly",
@@ -826,7 +910,8 @@
       "source_record_key": "115",
       "channel_index": 0,
       "float64_sha256": "c63126d822f9c83ad03721633c0ad7a652b13e1001758ed6a6b41dfb006bb35a",
-      "citation": "Cui et al., IEEE TITS 2020"
+      "citation": "Cui et al., IEEE TITS 2020",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "monash_pedestrian_counts",
@@ -901,7 +986,8 @@
       "source_record_key": "31",
       "channel_index": 0,
       "float64_sha256": "6a4390cfcbbd6bdfdbbbeb427a60db6e844fec7d1c4f7d7ee75304c0b86dcb15",
-      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)"
+      "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "fev_proenfo_cockatoo",
@@ -970,7 +1056,18 @@
       "source_record_key": "Cockatoo_office_Laila",
       "channel_index": 0,
       "float64_sha256": "f010558e2770c523267ce3c43abf5c0764d93fd6472ddbe88ca2627a16fc0d3a",
-      "citation": "Miller et al., Scientific Data 2020 (BDG2)"
+      "citation": "Miller et al., Scientific Data 2020 (BDG2)",
+      "in_multivariate_10": true,
+      "mv_channels": 6,
+      "mv_channel_names": [
+        "target",
+        "airtemperature",
+        "dewtemperature",
+        "sealvlpressure",
+        "winddirection",
+        "windspeed"
+      ],
+      "mv_float64_sha256": "200e107268c353f3fac66abcc1d3b35d3d38cc0812ae09c40384ab9c4c1af760"
     },
     {
       "dataset_id": "time_current_velocity_h",
@@ -1009,7 +1106,18 @@
       "source_record_key": "5",
       "channel_index": 2,
       "float64_sha256": "4b7a4027cb6302da1d52d1ec6b27206dfcbc510ad5619953ed233e016fcdc15c",
-      "citation": "Qiao et al., arXiv:2602.12147 (TIME)"
+      "citation": "Qiao et al., arXiv:2602.12147 (TIME)",
+      "in_multivariate_10": true,
+      "mv_channels": 6,
+      "mv_channel_names": [
+        "WCUR",
+        "UCUR",
+        "VCUR",
+        "TEMP",
+        "PRES_REL",
+        "ABSIC1"
+      ],
+      "mv_float64_sha256": "4d6874af0bd2f1d79e016a93a5c3412371d605b8a1a256d04bd28748f643b3b8"
     },
     {
       "dataset_id": "time_coastal_t_s_h",
@@ -1055,7 +1163,15 @@
       "source_record_key": "3",
       "channel_index": 0,
       "float64_sha256": "b223a4ff6839f82ea5b27ad9370db9fd09082de23c8c0ffce2e3e4d0fb200ca8",
-      "citation": "Qiao et al., arXiv:2602.12147 (TIME)"
+      "citation": "Qiao et al., arXiv:2602.12147 (TIME)",
+      "in_multivariate_10": true,
+      "mv_channels": 3,
+      "mv_channel_names": [
+        "TEMP",
+        "PSAL",
+        "PRES_REL"
+      ],
+      "mv_float64_sha256": "8b51be50d2517dfff86cba7cac49b798236a8f7ae2593423be0eaeca24a89a2d"
     },
     {
       "dataset_id": "exchange_rate",
@@ -1104,7 +1220,8 @@
       "source_record_key": "6",
       "channel_index": 0,
       "float64_sha256": "6059271920b66b23e5b7cd963d2107748639b0d6f0827c7fd6b30a604dd95f16",
-      "citation": "Lai et al., SIGIR 2018"
+      "citation": "Lai et al., SIGIR 2018",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "m4_daily",
@@ -1156,7 +1273,8 @@
       "source_record_key": "2046",
       "channel_index": 0,
       "float64_sha256": "82d87735d0c959145aa2af9f069ccd27ae761fa87460dead2f74ea95e41ef56b",
-      "citation": "Makridakis et al., Int. J. Forecasting 2020 (M4)"
+      "citation": "Makridakis et al., Int. J. Forecasting 2020 (M4)",
+      "in_multivariate_10": false
     },
     {
       "dataset_id": "gift_bizitobs_application",
@@ -1210,7 +1328,46 @@
       "source_record_key": "0",
       "channel_index": 0,
       "float64_sha256": "118caa362e26a645f6b283933f319b16a83d190e5eaae401121d75b14f1757f3",
-      "citation": "Aksu et al., arXiv:2410.10393 (GIFT-Eval)"
+      "citation": "Aksu et al., arXiv:2410.10393 (GIFT-Eval)",
+      "in_multivariate_10": true,
+      "mv_channels": 34,
+      "mv_channel_names": [
+        "target_0",
+        "target_1",
+        "past_feat_dynamic_real_0",
+        "past_feat_dynamic_real_1",
+        "past_feat_dynamic_real_2",
+        "past_feat_dynamic_real_3",
+        "past_feat_dynamic_real_4",
+        "past_feat_dynamic_real_5",
+        "past_feat_dynamic_real_6",
+        "past_feat_dynamic_real_7",
+        "past_feat_dynamic_real_8",
+        "past_feat_dynamic_real_9",
+        "past_feat_dynamic_real_10",
+        "past_feat_dynamic_real_11",
+        "past_feat_dynamic_real_12",
+        "past_feat_dynamic_real_13",
+        "past_feat_dynamic_real_14",
+        "past_feat_dynamic_real_15",
+        "past_feat_dynamic_real_16",
+        "past_feat_dynamic_real_17",
+        "past_feat_dynamic_real_18",
+        "past_feat_dynamic_real_19",
+        "past_feat_dynamic_real_20",
+        "past_feat_dynamic_real_21",
+        "past_feat_dynamic_real_22",
+        "past_feat_dynamic_real_24",
+        "past_feat_dynamic_real_25",
+        "past_feat_dynamic_real_26",
+        "past_feat_dynamic_real_27",
+        "past_feat_dynamic_real_28",
+        "past_feat_dynamic_real_30",
+        "past_feat_dynamic_real_31",
+        "past_feat_dynamic_real_33",
+        "past_feat_dynamic_real_34"
+      ],
+      "mv_float64_sha256": "764f55e5c81e9f3d923704d34e3b46cba0953edf62b54f30e4ee0ca3cb01831a"
     },
     {
       "dataset_id": "mcc5_thu_motor",
@@ -1285,7 +1442,19 @@
       "source_record_key": "MCC5-THU Motor_torque_circulation.zip/MCC5-THU Motor_torque_circulation/broken_bar_torque_circulation_40Nm_3000rpm_250703084659d.csv",
       "channel_index": 0,
       "float64_sha256": "9c3d8db4da524bf969e8974bcf58f0d1ae5ca2daf11d93b533261c041dc74703",
-      "citation": "Chen et al., arXiv:2601.02278 (MCC5-THU)"
+      "citation": "Chen et al., arXiv:2601.02278 (MCC5-THU)",
+      "in_multivariate_10": true,
+      "mv_channels": 7,
+      "mv_channel_names": [
+        "torque",
+        "motor_vibration_X",
+        "motor_vibration_Y",
+        "motor_vibration_Z",
+        "motor_current_A",
+        "motor_current_B",
+        "motor_current_C"
+      ],
+      "mv_float64_sha256": "41897ede6a7983196622bb4e12b1ecf783d0e9ee8227d3906d56222473a1a472"
     },
     {
       "dataset_id": "lotsa_beijing_air_quality",
@@ -1360,7 +1529,8 @@
       "source_record_key": "7",
       "channel_index": 4,
       "float64_sha256": "426fd36863c8d44765a860819e5a87ec40201ca9fffd99fb1dd39fd81dcbff7b",
-      "citation": "Woo et al., ICML 2024 (LOTSA)"
+      "citation": "Woo et al., ICML 2024 (LOTSA)",
+      "in_multivariate_10": false
     }
   ]
 }

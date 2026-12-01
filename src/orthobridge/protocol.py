@@ -88,6 +88,38 @@ class PreparedWindow:
     observed: np.ndarray               # Boolean mask of finite coordinates in raw_masked
 
 
+@dataclass(frozen=True)
+class PreparedMultivariateSeries:
+    """Loaded multichannel benchmark series (target at column 0) with split metadata."""
+
+    dataset_id: str
+    paper_name: str
+    domain: str
+    period: int
+    channel_names: tuple[str, ...]
+    mv_series: np.ndarray              # Full raw [T, C] series (target at column 0)
+    univariate: PreparedSeries         # Paired univariate target representation
+
+
+@dataclass(frozen=True)
+class PreparedMultivariateWindow:
+    """A 512-step multichannel evaluation window under MV-sync or MV-target masking."""
+
+    origin: int
+    split: str
+    mode: str
+    rate: float
+    seed: int
+    view: str                          # "MV-sync" or "MV-target"
+    mask_seed: int
+    inference_seed: int
+    raw_mv_masked: np.ndarray          # Masked [512, C] query in original units
+    raw_target_masked: np.ndarray      # Masked [512] target query (column 0)
+    target_truth: np.ndarray           # Unmasked [512] target truth in original units
+    hidden: np.ndarray                 # Boolean [512] artificial target mask
+    observed_mv: np.ndarray            # Boolean [512, C] finite mask on raw_mv_masked
+
+
 # ---------------------------------------------------------------------------
 # Deterministic Seeding & Mask Generation
 # ---------------------------------------------------------------------------
@@ -308,6 +340,88 @@ def make_masked_window(
     )
 
 
+def load_multivariate_series(
+    dataset_key: str,
+    data_dir: str | Path | None = None,
+) -> PreparedMultivariateSeries:
+    """Load one of the 10 multichannel benchmark series alongside its paired UV target."""
+    root = Path(data_dir) if data_dir is not None else default_data_dir()
+    univariate = load_benchmark_series(dataset_key, root)
+    meta = univariate.metadata
+    if not meta.get("in_multivariate_10", False):
+        raise ValueError(f"Dataset {univariate.dataset_id!r} is not part of the 10-dataset MV panel")
+
+    mv_archive_path = root / "orthobridge_datasets_mv512.npz"
+    if not mv_archive_path.is_file():
+        raise FileNotFoundError(
+            f"Missing multivariate archive in {root}. Expected {mv_archive_path.name}."
+        )
+
+    with np.load(mv_archive_path, allow_pickle=False) as archive:
+        mv_raw = np.asarray(archive[univariate.dataset_id], dtype=np.float64).copy(order="C")
+
+    if mv_raw.ndim != 2 or mv_raw.shape[0] != len(univariate.series):
+        raise ValueError(f"Invalid multivariate shape {mv_raw.shape} for {univariate.dataset_id!r}")
+    if not np.array_equal(mv_raw[:, 0].view(np.uint64), univariate.series.view(np.uint64)):
+        raise ValueError(f"Target column 0 of {univariate.dataset_id!r} differs from UV archive")
+
+    mv_raw.flags.writeable = False
+    channel_names = tuple(meta.get("mv_channel_names", [f"ch_{i}" for i in range(mv_raw.shape[1])]))
+    return PreparedMultivariateSeries(
+        dataset_id=univariate.dataset_id,
+        paper_name=univariate.paper_name,
+        domain=univariate.domain,
+        period=univariate.period,
+        channel_names=channel_names,
+        mv_series=mv_raw,
+        univariate=univariate,
+    )
+
+
+def make_multivariate_masked_window(
+    prepared: PreparedMultivariateSeries,
+    origin: int,
+    mode: str,
+    rate: float,
+    seed: int = 42,
+    split: str = "test",
+    view: str = "MV-sync",
+) -> PreparedMultivariateWindow:
+    """Slice a 512-step multichannel window and apply MV-sync or MV-target masking."""
+    if view not in ("MV-sync", "MV-target"):
+        raise ValueError(f"Unsupported multivariate view {view!r}; expected 'MV-sync' or 'MV-target'")
+
+    uv_win = make_masked_window(
+        prepared.univariate, origin=origin, mode=mode, rate=rate, seed=seed, split=split
+    )
+    raw_mv_masked = prepared.mv_series[origin - WINDOW_LENGTH:origin].copy()
+    if view == "MV-sync":
+        raw_mv_masked[uv_win.hidden, :] = np.nan
+    else:
+        raw_mv_masked[uv_win.hidden, 0] = np.nan
+
+    observed_mv = np.isfinite(raw_mv_masked)
+    raw_target_masked = raw_mv_masked[:, 0].copy()
+    for arr in (raw_mv_masked, raw_target_masked, observed_mv):
+        arr.flags.writeable = False
+
+    return PreparedMultivariateWindow(
+        origin=uv_win.origin,
+        split=uv_win.split,
+        mode=uv_win.mode,
+        rate=uv_win.rate,
+        seed=uv_win.seed,
+        view=view,
+        mask_seed=uv_win.mask_seed,
+        inference_seed=uv_win.inference_seed,
+        raw_mv_masked=raw_mv_masked,
+        raw_target_masked=raw_target_masked,
+        target_truth=uv_win.truth,
+        hidden=uv_win.hidden,
+        observed_mv=observed_mv,
+    )
+
+
 def restore_raw_scale(
     normalized_repaired: np.ndarray,
     normalized_query: np.ndarray,
@@ -333,19 +447,14 @@ def restore_raw_scale(
 # ---------------------------------------------------------------------------
 
 def _gap_geometry(raw_masked: np.ndarray) -> str:
-    """Classify a query window by its longest missing run: short, long_internal, or long_edge."""
+    """Classify a query window into short, long_internal, or long_edge."""
     edges = np.flatnonzero(np.diff(np.r_[False, np.isnan(raw_masked), False])).reshape(-1, 2)
     if not len(edges):
         return "short"
 
-    lengths = edges[:, 1] - edges[:, 0]
-    longest_idx = int(np.argmax(lengths))
-    start, end = int(edges[longest_idx, 0]), int(edges[longest_idx, 1])
-    length = end - start
-
-    if length <= 8:
+    if int(np.max(edges[:, 1] - edges[:, 0])) <= 8:
         return "short"
-    if start == 0 or end == len(raw_masked):
+    if np.isnan(raw_masked[0]) or np.isnan(raw_masked[-1]):
         return "long_edge"
     return "long_internal"
 
@@ -386,8 +495,11 @@ def calibrate_shrinkage(
                 continue
 
             sub_prefix = train_prefix[:origin - WINDOW_LENGTH]
-            center = float(np.nanmean(sub_prefix))
-            scale = max(float(np.nanstd(sub_prefix)), 1e-6)
+            finite_sub = sub_prefix[np.isfinite(sub_prefix)]
+            if sub_prefix.size < WINDOW_LENGTH or finite_sub.size < 2:
+                continue
+            center = float(finite_sub.mean())
+            scale = max(float(finite_sub.std()), 1e-6)
             bank = np.stack([(train_prefix[st:st + WINDOW_LENGTH] - center) / scale for st in earlier])
             index = OrthoBridgeIndex(bank, period=prep.period)
 
@@ -397,7 +509,16 @@ def calibrate_shrinkage(
 
             for mode in ("point", "block", "tail"):
                 for rate in (0.1, 0.3, 0.5):
-                    m_seed = stable_seed("calibration", prep.dataset_id, int(origin), mode, rate, int(seed))
+                    digest = _json_digest([
+                        "ortho-bridge-full-block-tail-v1",
+                        "train_calibration",
+                        prep.metadata["array_id"],
+                        int(origin),
+                        mode,
+                        float(rate),
+                        int(seed),
+                    ])
+                    m_seed = int(digest[:15], 16)
                     hidden = mask_target(truth, mode, rate, m_seed)
                     if not hidden.any():
                         continue
@@ -408,11 +529,22 @@ def calibrate_shrinkage(
 
                     geometry = _gap_geometry(raw_query)
                     norm_query = (raw_query - center) / scale
+                    base = index.repair(norm_query, shrinkage=0.0).values
+                    full = index.repair(norm_query, shrinkage=1.0, backend="scan").values
+                    missing = np.isnan(norm_query)
                     for lam in grid:
-                        repaired = index.repair(norm_query, shrinkage=float(lam), backend="auto")
-                        restored = restore_raw_scale(repaired.values, norm_query, raw_query, center, scale)
+                        lam_f = float(lam)
+                        blend = norm_query.copy()
+                        blend[missing] = (
+                            base[missing]
+                            if lam_f == 0.0
+                            else full[missing]
+                            if lam_f == 1.0
+                            else base[missing] + lam_f * (full[missing] - base[missing])
+                        )
+                        restored = restore_raw_scale(blend, norm_query, raw_query, center, scale)
                         nmae = float(np.mean(np.abs(restored[hidden] - truth[hidden]) / prep.score_scale))
-                        losses[geometry][float(lam)][prep.dataset_id].append(nmae)
+                        losses[geometry][lam_f][prep.dataset_id].append(nmae)
 
     # Select the lambda minimizing equal-dataset mean NMAE (breaking ties by smaller lambda).
     chosen = dict(DEFAULT_CALIBRATION_SHRINKAGES)

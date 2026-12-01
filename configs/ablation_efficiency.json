@@ -16,8 +16,11 @@
     "ortho_fixed",
     "ortho_calibrated"
   ],
+  "ablation_origins_per_dataset": 2,
   "ablation_modes": ["block", "tail", "point"],
-  "ablation_rates": [0.1, 0.2, 0.3, 0.4, 0.5],
+  "ablation_rates": [0.1, 0.3, 0.5],
   "efficiency_rate": 0.3,
-  "efficiency_repeats": 5
+  "efficiency_warmups": 1,
+  "efficiency_repeats": 5,
+  "efficiency_order_seed": 20261030
 }

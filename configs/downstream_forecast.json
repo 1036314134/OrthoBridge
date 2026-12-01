@@ -7,6 +7,27 @@
     "timesfm3": "google/timesfm-3.0-pytorch",
     "moirai2_small": "Salesforce/moirai-2.0-R-small"
   },
+  "revisions": {
+    "chronos2": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+    "timesfm3": "43046b85ec22d584a13f8098c2ed39c889e129c2",
+    "moirai2_small": "30f43ff08c8494f4943ae1521e9d4e94a0fbb389"
+  },
+  "methods": [
+    "ortho_calibrated",
+    "linear",
+    "seasonal",
+    "hankel_softimpute",
+    "graph_laplacian",
+    "observed_knn",
+    "kdtree_knn",
+    "seasonal_knn",
+    "brits",
+    "csdi",
+    "saits",
+    "imputeformer",
+    "timemixer",
+    "helix"
+  ],
   "natural_missing_datasets": [
     "monash_kdd_cup_2018",
     "fev_kdd_cup_2022_30t",
@@ -15,5 +36,6 @@
     "lotsa_beijing_air_quality"
   ],
   "supplemental_test_stride": 608,
-  "max_natural_origins_per_dataset": 30
+  "max_natural_origins_per_dataset": 30,
+  "validation_diagnostic_reserve": 3
 }

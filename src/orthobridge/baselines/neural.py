@@ -165,6 +165,7 @@ class NeuralBaselineImputer:
         self.learning_rate = float(learning_rate)
         self.device = str(device)
         self.seed = int(seed)
+        self.channels = 1
         self.center = np.zeros(1, dtype=np.float64)
         self.scale = np.ones(1, dtype=np.float64)
         self.model = None
@@ -178,16 +179,19 @@ class NeuralBaselineImputer:
         if self.device.startswith("cuda") and torch.cuda.is_available():
             torch.cuda.manual_seed_all(int(seed))
 
-    def _build_model(self) -> None:
+    def _build_model(self, channels: int = 1) -> None:
         """Instantiate the underlying PyTorch module and Adam optimizer."""
         import torch
 
         self.torch = torch
+        self.channels = int(channels)
         torch.set_num_threads(1)
         self._seed_rng(self.seed)
 
         params = deepcopy(_MODEL_DEFAULTS[self.method])
         if self.method == "timemixer":
+            if self.channels != 1:
+                raise ValueError("TimeMixer is supported for univariate series only")
             params["seq_len"] = self.length
             params["pred_len"] = self.length
             cls = _load_timemixer_class()
@@ -198,7 +202,7 @@ class NeuralBaselineImputer:
             cls = getattr(imputation, _PYPOTS_CLASSES[self.method])
             backend = cls(
                 n_steps=self.length,
-                n_features=1,
+                n_features=self.channels,
                 batch_size=self.batch_size,
                 epochs=self.epochs,
                 patience=None,
@@ -252,15 +256,19 @@ class NeuralBaselineImputer:
             )
         return inputs
 
-    def fit(self, prefix_1d: np.ndarray, starts: np.ndarray) -> "NeuralBaselineImputer":
-        """Train the neural baseline on windows sliced from the training prefix."""
-        prefix = np.asarray(prefix_1d, dtype=np.float64).reshape(-1, 1)
+    def fit(self, prefix_arr: np.ndarray, starts: np.ndarray) -> "NeuralBaselineImputer":
+        """Train the neural baseline on 1D or multichannel windows from the training prefix."""
+        raw_prefix = np.asarray(prefix_arr, dtype=np.float64)
+        prefix = raw_prefix.reshape(-1, 1) if raw_prefix.ndim == 1 else raw_prefix
+        if prefix.ndim != 2 or min(prefix.shape) < 1:
+            raise ValueError("Expected a 1D or 2D training prefix")
+
         self.center = np.nanmean(prefix, axis=0)
         self.scale = np.maximum(np.nanstd(prefix, axis=0), 1e-6)
         norm = (prefix - self.center) / self.scale
         windows = np.stack([norm[int(s):int(s) + self.length] for s in starts]).astype(np.float32)
 
-        self._build_model()
+        self._build_model(channels=prefix.shape[1])
         for epoch in range(self.epochs):
             self.model.train()
             hidden = np.stack(
@@ -292,15 +300,22 @@ class NeuralBaselineImputer:
         self.fitted = True
         return self
 
-    def impute(self, query_1d: np.ndarray, request_seed: int = 42) -> np.ndarray:
-        """Impute missing entries in a single raw-scale 1D window."""
+    def impute(self, query_arr: np.ndarray, request_seed: int = 42) -> np.ndarray:
+        """Impute missing entries in a raw-scale 1D ``[L]`` or 2D ``[L, C]`` window."""
         if not self.fitted:
             raise RuntimeError("Fit the neural baseline before calling impute()")
 
-        raw = np.asarray(query_1d, dtype=np.float64).reshape(-1, 1)
+        raw_in = np.asarray(query_arr, dtype=np.float64)
+        was_1d = raw_in.ndim == 1
+        raw = raw_in.reshape(-1, 1) if was_1d else raw_in
+        if raw.ndim != 2 or raw.shape != (self.length, self.channels):
+            raise ValueError(
+                f"Expected query of shape {(self.length, self.channels)}, got {raw_in.shape}"
+            )
+
         obs = np.isfinite(raw)
         if obs.all():
-            return raw[:, 0].copy()
+            return raw[:, 0].copy() if was_1d else raw.copy()
 
         self._seed_rng(int(request_seed))
         norm = ((raw - self.center) / self.scale).astype(np.float32)[None]
@@ -324,4 +339,4 @@ class NeuralBaselineImputer:
 
         out = np.asarray(pred, dtype=np.float64)[0] * self.scale + self.center
         out[obs] = raw[obs]
-        return out[:, 0].copy()
+        return out[:, 0].copy() if was_1d else out.copy()

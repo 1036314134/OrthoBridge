@@ -20,13 +20,19 @@ baselines = [
 neural = [
     "scipy>=1.10",
     "torch>=2.1",
-    "pypots>=0.8",
+    "pypots>=1.5",
 ]
 forecast = [
+    "scipy>=1.10",
     "torch>=2.1",
+    "huggingface_hub>=0.24",
+    "safetensors>=0.4",
     "chronos-forecasting>=2.0",
     "timesfm==3.0.2",
-    "uni2ts",
+    "lightning>=2.0",
+    "gluonts>=0.14",
+    "einops>=0.7",
+    "jaxtyping>=0.2.24",
 ]
 
 [tool.setuptools.packages.find]

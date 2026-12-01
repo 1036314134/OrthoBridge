@@ -23,6 +23,7 @@ venv/
 !.env.example
 /configs/*.local.json
 /configs/*.local.yaml
+/checkpoints/
 /outputs/
 /experiments/
 /papers/

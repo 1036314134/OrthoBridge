@@ -16,6 +16,7 @@ from ..joint_bridge import JointBridgeIndex
 from ..ortho_bridge import OrthoBridgeIndex
 from ..protocol import (
     DEFAULT_CALIBRATION_SHRINKAGES,
+    PreparedMultivariateSeries,
     PreparedSeries,
     restore_raw_scale,
     select_shrinkage,
@@ -24,7 +25,7 @@ from .classical import GraphLaplacianImputer, HankelSoftImpute, linear_impute, s
 from .neural import NEURAL_METHODS, NeuralBaselineImputer
 from .retrieval import retrieval_impute
 
-# The 14 methods evaluated in the main 20-dataset benchmark (Sections 6.2 & 6.3).
+# The 14 methods evaluated in the main 20-dataset benchmark (Section 6.2).
 PAPER_14_METHODS = (
     "ortho_calibrated",
     "linear",
@@ -42,7 +43,17 @@ PAPER_14_METHODS = (
     "helix",
 )
 
-# Progressive OrthoBridge ablation ladder evaluated in Section 6.4:
+# The 6 multichannel baselines evaluated under MV-sync and MV-target (Section 6.2, Table 3).
+MV_SUPPORTED_METHODS = (
+    "graph_laplacian",
+    "brits",
+    "csdi",
+    "saits",
+    "imputeformer",
+    "helix",
+)
+
+# Progressive OrthoBridge ablation ladder evaluated in Section 6.3:
 #   1. ortho_base:       visible-only ANOVA-EB + OU bridge baseline (shrinkage=0)
 #   2. ortho_top1_hard:  single hard-anchored donor (window=1, decay=0, k=1)
 #   3. ortho_fixed:      soft-anchored multi-donor ensemble with fixed shrinkage=0.75
@@ -181,3 +192,37 @@ def build_fitted_method(
         return FittedMethod(method, lambda q, req_s=42: (net.impute(q, request_seed=req_s), {}))
 
     raise AssertionError(f"Unhandled method {method}")
+
+
+def build_fitted_multivariate_method(
+    method: str,
+    prepared: PreparedMultivariateSeries,
+    *,
+    device: str = "cpu",
+    neural_epochs: int = 50,
+    seed: int = 42,
+) -> FittedMethod:
+    """Fit a multichannel baseline strictly on ``prepared``'s training prefix.
+
+    Following the paper's protocol (Section 6.2, Table 3), each multivariate
+    baseline is fitted once on the training prefix ``[0, fit_end)`` (with
+    target-channel training masks for neural models) and queried identically
+    under both ``MV-sync`` and ``MV-target`` test/validation masks. The returned
+    callable maps ``(raw_mv_masked [512, C], request_seed) -> (repaired_mv [512, C], diagnostics)``.
+    """
+    if method not in MV_SUPPORTED_METHODS:
+        raise ValueError(
+            f"Unsupported multivariate method {method!r}; choose from {MV_SUPPORTED_METHODS}"
+        )
+
+    uv = prepared.univariate
+    prefix_mv = prepared.mv_series[:uv.fit_end]
+
+    if method == "graph_laplacian":
+        model = GraphLaplacianImputer(period=prepared.period, joint=True).fit(prefix_mv)
+        return FittedMethod(method, lambda q_mv, _s=42: (model.impute(q_mv), {}))
+
+    net = NeuralBaselineImputer(
+        method, epochs=neural_epochs, device=device, seed=seed
+    ).fit(prefix_mv, uv.all_training_starts)
+    return FittedMethod(method, lambda q_mv, req_s=42: (net.impute(q_mv, request_seed=req_s), {}))

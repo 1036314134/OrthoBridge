@@ -1,0 +1,31 @@
+{
+  "experiment_id": "orthobridge-multivariate-10datasets",
+  "window_length": 512,
+  "split_ratio": "70/10/20",
+  "views": ["UV", "MV-sync", "MV-target"],
+  "modes": ["block", "tail"],
+  "rates": [0.1, 0.2, 0.3, 0.4, 0.5],
+  "test_seeds": [42, 43, 44, 45, 46],
+  "validation_seed": 42,
+  "neural_epochs": 50,
+  "datasets": [
+    "ett_hourly_ot",
+    "fev_proenfo_gfc17",
+    "fev_kdd_cup_2022_30t",
+    "fev_solar_with_weather_1h",
+    "jena_weather_hourly",
+    "fev_proenfo_cockatoo",
+    "time_current_velocity_h",
+    "time_coastal_t_s_h",
+    "gift_bizitobs_application",
+    "mcc5_thu_motor"
+  ],
+  "multivariate_methods": [
+    "graph_laplacian",
+    "brits",
+    "csdi",
+    "saits",
+    "imputeformer",
+    "helix"
+  ]
+}
