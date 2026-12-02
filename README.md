@@ -15,59 +15,30 @@ Code and benchmark suite for **OrthoBridge: Drift-Free Orthogonal Gauss-Markov B
 
 ---
 
-## Minimal Environment & Installation
+## Installation and quickstart
 
-- **Python**: `>= 3.10` (`3.10`–`3.12` recommended for PyTorch and foundation-forecaster wheels).
-- **Hardware**: Any x86-64 or ARM64 CPU suffices for `OrthoBridge`, `JointBridge`, and all classical/retrieval baselines (`>= 8 GB` RAM). A CUDA-capable GPU (`>= 8 GB` VRAM) is recommended only when training the 6 deep neural baselines or running the 3 pretrained foundation forecasters.
-
-Run the commands below from the repository root (`OrthoBridge/`):
-
-### 1. Core `OrthoBridge` (NumPy only)
-
-Installs `OrthoBridge`, `JointBridge`, the quickstart demo, and pure-NumPy baselines (`Linear`, `Seasonal`, `Hankel-SoftImpute`, `Observed-kNN`, `Seasonal-kNN`):
+Run the commands from the checkout root. The NumPy core supports Python 3.10+. Use Python 3.11 or 3.12 for the neural and forecasting environments. Install the dependency group for the experiment.
 
 ```bash
-python -m pip install -e .
+python -m pip install .                  # core
+python -m pip install ".[baselines]"      # SciPy
+python -m pip install ".[neural]"         # PyTorch + PyPOTS
 ```
 
-### 2. Classical & Spatial-Tree Baselines (`SciPy`)
-
-Adds `scipy>=1.10` and `threadpoolctl>=3.1` for `Graph-Laplacian` (both univariate and multichannel) and `KDTree-kNN`:
+The quickstart checks exact scan/tree agreement and observed-value preservation, then repairs a real ERCOT window. The registry check resolves the paper method IDs and the installed TimeMixer sources.
 
 ```bash
-python -m pip install -e ".[baselines]"
+python examples/quickstart.py
+python scripts/check_paper_install.py
 ```
 
-### 3. Deep Neural Imputation Baselines (`PyTorch` + `PyPOTS`)
-
-Adds `torch>=2.1` and `pypots>=1.5` for `BRITS`, `CSDI`, `SAITS`, `ImputeFormer`, `TimeMixer` (vendored at commit `e2461058` with its Apache-2.0 license), and `HELIX`:
+With `.[neural]` installed, exercise all six neural baselines on two real training windows and one test window. This single-epoch check verifies training, imputation and preservation of observed values.
 
 ```bash
-python -m pip install -e ".[neural]"
+python scripts/check_paper_install.py --exercise-neural
 ```
 
-### 4. Downstream 96-Step Foundation Forecasters (`Chronos-2`, `TimesFM 3.0`, `Moirai-2-Small`)
-
-Install the forecasting dependencies first, then install `uni2ts` (`Moirai-2`) from its pinned upstream commit with `--no-deps` so its legacy upper bounds (`torch<2.5`, `numpy~=1.26`) do not conflict with `Chronos-2` and `TimesFM 3.0`:
-
-```bash
-python -m pip install -e ".[forecast]"
-python -m pip install --no-deps "git+https://github.com/SalesforceAIResearch/uni2ts.git@cfd46d4510ed8896f263116f32928eede05b0a75"
-```
-
-*(If you prefer isolated virtual environments per forecaster, `scripts/run_downstream_forecast.py` also accepts `--forecasters chronos2`, `--forecasters timesfm3`, or `--forecasters moirai2_small` individually and merges results into the same summary file.)*
-
----
-
-## Quickstart
-
-Verify `scan` vs. `tree` exactness across `block`, `tail`, `leading`, and `point` masks on synthetic data and repair a real 512-step `ERCOT` power-grid window:
-
-```bash
-python examples/quickstart_demo.py
-```
-
-Direct Python API usage:
+### Python API
 
 ```python
 import numpy as np
@@ -92,53 +63,19 @@ obs = np.isfinite(query)
 assert np.array_equal(result.values[obs].view("u8"), query[obs].view("u8"))
 ```
 
-When repairing multiple queries against the same historical bank, reuse a single `OrthoBridgeIndex` instance so bank decomposition and range-tree construction run only once.
+## Methods and controls
 
----
+The main comparison fits `ortho_calibrated` and 13 baselines using the training prefix: `linear`, `seasonal`, `hankel_softimpute`, `graph_laplacian`, `observed_knn`, `kdtree_knn`, `seasonal_knn`, `brits`, `csdi`, `saits`, `imputeformer`, `timemixer`, `helix`. The multichannel comparison uses Graph-Laplacian, BRITS, CSDI, SAITS, ImputeFormer and HELIX. Neural baselines train for 50 epochs in the paper setting. PyPOTS is pinned to 1.5. The TimeMixer sources and their original license are bundled at revision `e24610583b36fdd8c76cc17a8df4e65759a5f460`.
 
-## Repository Structure
+`joint_bridge` is the two-anchor control. The ablation ladder is `ortho_base`, `ortho_top1_hard`, `ortho_fixed`, `ortho_calibrated`. Two-sided `edtwbi` is evaluated on the interior ERCOT gap in Figure 1 and requires two observed flanks. See `configs/release_inventory.json` for import targets.
 
-```text
-src/orthobridge/
-    ortho_bridge.py                 Core OrthoBridgeIndex, multi-tier range tree, and OU bridge
-    joint_bridge.py                 Hard-anchored two-donor JointBridge control (interior gaps)
-    protocol.py                     70/10/20 loader (UV & MV), masking, calibration, and metrics
-    forecasters.py                  Pretrained Chronos-2, TimesFM3, and Moirai-2-Small wrappers
-    _validation.py                  Array and scalar validation helpers
-    baselines/
-        __init__.py                 Unified UV & MV method registries
-        classical.py                Linear, Seasonal, Hankel-SoftImpute, Graph-Laplacian (UV/MV)
-        retrieval.py                Observed-kNN, KDTree-kNN, Seasonal-kNN
-        neural.py                   BRITS, CSDI, SAITS, ImputeFormer, TimeMixer, HELIX (UV/MV)
-        timemixer/                  Vendored upstream TimeMixer model, layers, and LICENSE
-configs/
-    benchmark_20datasets.json       Main 20-dataset UV protocol and OrthoBridge hyperparameters
-    multivariate_10datasets.json    10-dataset multichannel MV-sync / MV-target settings
-    ablation_efficiency.json        6-dataset diagnostic ablation and scan-vs-tree timing settings
-    downstream_forecast.json        96-step downstream forecasting settings and pinned HF revisions
-data/
-    orthobridge_datasets_uv512.npz  Compressed float64 archive of all 21 univariate series (~10 MB)
-    orthobridge_datasets_mv512.npz  Compressed float64 archive of the 10 multichannel series (~58 MB)
-    datasets_metadata.json          Splits, periods, frozen origins, channel names, and SHA-256s
-examples/
-    quickstart_demo.py              Minimal end-to-end verification and ERCOT walkthrough
-scripts/
-    run_imputation_benchmark.py     20-dataset UV benchmark & paired JointBridge study (Secs. 6.2 & 6.3)
-    run_multivariate_benchmark.py   10-dataset MV-sync / MV-target comparison (Sec. 6.2, Table 3)
-    run_ablation_and_efficiency.py  Ablation ladder & scan-vs-tree pruning benchmark (Sec. 6.3)
-    download_forecasters.py         Helper to pre-download pinned Hugging Face forecaster weights
-    run_downstream_forecast.py      Controlled & natural-missing 96-step forecasting (Sec. 6.4)
+## Benchmark data · Table 2
+
+`data/orthobridge_datasets_uv512.npz` contains 21 real target series. The 20 principal datasets enter the main benchmark. Beijing-Air is used in the natural-dropout experiment. `data/orthobridge_datasets_mv512.npz` contains ten multichannel matrices, with the target in column zero. `data/datasets_metadata.json` records provenance, license scope, channel order, frequency, split indices, masking and seeds, and archive and member checksums. The scripts read NPZ files directly.
+
+```bash
+python scripts/prepare_data.py --verify --summary-csv outputs/datasets.csv
 ```
-
----
-
-## Bundled Benchmark Datasets
-
-All benchmark time series are bundled directly under `data/`—no external dataset downloads are needed:
-- `data/orthobridge_datasets_uv512.npz`: all 21 univariate series (20 principal datasets + `Beijing-Air` for natural-missingness forecasting).
-- `data/orthobridge_datasets_mv512.npz`: full multichannel arrays `[T, C]` (target at column `0`) for the 10 multichannel datasets evaluated in Section 6.2 (Table 3).
-
-Every series follows a strict chronological `70% / 10% / 20%` train/validation/test split. Up to $N \le 512$ complete length-512 donor windows are extracted strictly within $t_{\mathrm{fit}} = \lfloor 0.7T \rfloor - 512$.
 
 | Paper Name | Dataset ID | Domain | Length $T$ | Freq. / $P_{\mathrm{meta}}$ | Donors $N$ | MV Channels $C$ | Source Reference |
 |---|---|---|---:|---|---:|---:|---|
@@ -162,123 +99,105 @@ Every series follows a strict chronological `70% / 10% / 20%` train/validation/t
 | `M4-Daily` | `m4_daily` | Macroeconomics | 8,533 | 1d / 7 | 512 | — | Makridakis et al., IJF 2020 (M4) |
 | `BizIT-App` | `gift_bizitobs_application` | Cloud IT | 8,834 | 10s / 8640 | 512 | 34 | Aksu et al., arXiv:2410.10393 (GIFT-Eval) |
 | `THU-Motor` | `mcc5_thu_motor` | Industrial | 1,152,000 | step / 1 | 512 | 7 | Chen et al., arXiv:2601.02278 (MCC5-THU) |
-| `Beijing-Air`* | `lotsa_beijing_air_quality` | Air Quality | 35,064 | 1h / 24 | 61 | — | Woo et al., ICML 2024 (LOTSA) |
+| `Beijing-Air` | `lotsa_beijing_air_quality` | Air Quality | 35,064 | 1h / 24 | 61 | — | Woo et al., ICML 2024 (LOTSA) |
 
-*\*Evaluated in Section 6.4 (Table 7) on pre-existing natural sensor dropouts with zero artificial masking.*
-
----
-
-## Downloading & Connecting Pretrained Foundation Forecasters
-
-Section 6.4 evaluates 96-step downstream forecasting with three public Hugging Face checkpoints. Model weights are **not** stored inside Git; `FoundationForecaster` pins the exact commit hashes used in the paper:
-
-| Forecaster Key | Paper Name | Hugging Face Repository | Pinned Commit (`revision`) |
-|---|---|---|---|
-| `chronos2` | `Chronos-2` | [https://huggingface.co/amazon/chronos-2](https://huggingface.co/amazon/chronos-2) | `29ec3766d36d6f73f0696f85560a422f50e8498c` |
-| `timesfm3` | `TimesFM3` | [https://huggingface.co/google/timesfm-3.0-pytorch](https://huggingface.co/google/timesfm-3.0-pytorch) | `43046b85ec22d584a13f8098c2ed39c889e129c2` |
-| `moirai2_small` | `Moirai-2` | [https://huggingface.co/Salesforce/moirai-2.0-R-small](https://huggingface.co/Salesforce/moirai-2.0-R-small) | `30f43ff08c8494f4943ae1521e9d4e94a0fbb389` |
-
-You can connect these checkpoints in any of three ways:
-
-1. **Automatic download on first run (online)**: Run `scripts/run_downstream_forecast.py` directly; `FoundationForecaster` downloads and caches the pinned revision from Hugging Face automatically.
-2. **Pre-download to a local folder (recommended for offline GPU nodes)**:
-   ```bash
-   python scripts/download_forecasters.py --output-dir checkpoints
-   ```
-   This saves `checkpoints/chronos2/`, `checkpoints/timesfm3/`, and `checkpoints/moirai2_small/` (ignored by Git) and loads them offline via `--checkpoints-dir checkpoints`.
-3. **Custom local paths or Python API**: Pass `--chronos2-path /path/to/chronos2`, `--timesfm3-path /path/to/timesfm3`, `--moirai2-path /path/to/moirai2` on the CLI, edit `"forecasters"` in `configs/downstream_forecast.json`, or instantiate directly in Python:
-   ```python
-   from orthobridge.forecasters import FoundationForecaster
-
-   fc = FoundationForecaster("chronos2", model_id_or_path="checkpoints/chronos2", device="cuda:0")
-   preds_96 = fc.predict(repaired_histories_512)  # shape: [batch, 96]
-   ```
-
----
-
-## Reproducing the Paper Experiments
-
-To match single-core CPU timing measurements, set `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, and `MKL_NUM_THREADS=1` before running timing benchmarks.
-
-### 1. Main 20-Dataset Imputation Benchmark (Section 6.2, Table 2, Fig. 4, Fig. 5a)
-
-Run `OrthoBridge` and all non-neural baselines across the 20 principal datasets, 5 test seeds (`42..46`), and missing rates `10%..50%` under `block` and `tail` masking:
+The chronological split is 70/10/20. The fit prefix ends 512 steps before the training boundary. The metadata distinguishes collection terms from the original series’ terms. Rows marked “Unspecified for original data” need a separate rights check before redistribution. To rebuild from pinned public inputs, allow space for the 6.51 GB motor-data ZIP, downloaded inputs and generated archives. Use a new destination directory.
 
 ```bash
-python scripts/run_imputation_benchmark.py \
-    --datasets principal20 \
-    --methods non_neural \
-    --modes block,tail \
-    --rates 0.1,0.2,0.3,0.4,0.5 \
-    --seeds 42,43,44,45,46 \
-    --output-dir outputs/imputation_benchmark
+python -m pip install pyarrow==24.0.0 pandas==2.2.3
+python scripts/prepare_data.py --rebuild outputs/rebuilt-data --source-cache outputs/download-cache
 ```
 
-To reproduce the full 14-method table including the 6 deep neural baselines (`brits`, `csdi`, `saits`, `imputeformer`, `timemixer`, `helix`), install `.[neural]` and pass `--methods all14 --device cuda:0`. Outputs (`summary_metrics.csv`, `per_dataset_metrics.csv`, `rate_curves.csv`, and `summary_metrics.json` with domain breakdowns and 20-dataset `auto` pair-pruning statistics) are saved under `--output-dir`.
+The bundled TimeMixer source retains its upstream license. This checkout does not specify a separate license for the original OrthoBridge code.
 
-### 2. Multivariate Outage Comparison on 10 Multichannel Datasets (Section 6.2, Table 3)
+## Forecast weights, source revisions and offline use
 
-Compare univariate `OrthoBridge` (`UV`) against multichannel baselines under synchronized station-wide outages (`MV-sync`) and target-only masking (`MV-target`):
+Each model takes 512 repaired observations and produces 96 point forecasts. Its adapter loads the pinned weights and performs inference. Budget 8 GiB RAM or VRAM per loaded model as a starting point. Reduce `--batch-size` for smaller devices. Download sizes cover the two inference files.
+
+| CLI key | Hugging Face weights and revision | Source and commit | Weights / source license | Download | Offline override |
+|---|---|---|---|---:|---|
+| `chronos2` | [amazon/chronos-2 @ `29ec3766d36d6f73f0696f85560a422f50e8498c`](https://huggingface.co/amazon/chronos-2/tree/29ec3766d36d6f73f0696f85560a422f50e8498c) | [chronos-forecasting==2.2.2 @ `fd533389c300660f9d8e3a00fcb29e4ca1174745`](https://github.com/amazon-science/chronos-forecasting/tree/fd533389c300660f9d8e3a00fcb29e4ca1174745) | Apache-2.0 / Apache-2.0 | 478 MB | `--chronos2-path` |
+| `timesfm3` | [google/timesfm-3.0-pytorch @ `43046b85ec22d584a13f8098c2ed39c889e129c2`](https://huggingface.co/google/timesfm-3.0-pytorch/tree/43046b85ec22d584a13f8098c2ed39c889e129c2) | [timesfm==3.0.2 @ `8cb0628371af142e16b8c232cc9fbf667ffb12f9`](https://github.com/google-research/timesfm/tree/8cb0628371af142e16b8c232cc9fbf667ffb12f9) | TimesFM Non-Commercial License v1.0 / Apache-2.0 | 1323 MB | `--timesfm3-path` |
+| `moirai2_small` | [Salesforce/moirai-2.0-R-small @ `30f43ff08c8494f4943ae1521e9d4e94a0fbb389`](https://huggingface.co/Salesforce/moirai-2.0-R-small/tree/30f43ff08c8494f4943ae1521e9d4e94a0fbb389) | [uni2ts==2.0.0 @ `cfd46d4510ed8896f263116f32928eede05b0a75`](https://github.com/SalesforceAIResearch/uni2ts/tree/cfd46d4510ed8896f263116f32928eede05b0a75) | CC-BY-NC-4.0 / Apache-2.0 | 46 MB | `--moirai2-path` |
+
+On first use, the runner downloads the fixed snapshot. For offline use, prepare and verify the three model directories under `checkpoints/` on a connected machine, then transfer them together. Pass `--model-root checkpoints`, set `ORTHOBRIDGE_MODEL_ROOT`, or supply the single-model override in the table. Verification checks `config.json` and `model.safetensors` against `configs/paper_models.json`.
 
 ```bash
-# Fast CPU run with multichannel Graph-Laplacian + univariate OrthoBridge
-python scripts/run_multivariate_benchmark.py \
-    --datasets mv10 \
-    --methods graph_laplacian \
-    --views UV,MV-sync,MV-target \
-    --output-dir outputs/multivariate_benchmark
-
-# Full Table 3 including all 6 multichannel baselines (Graph-Laplacian + 5 neural models)
-python scripts/run_multivariate_benchmark.py \
-    --datasets mv10 \
-    --methods all6 \
-    --views UV,MV-sync,MV-target \
-    --device cuda:0 \
-    --output-dir outputs/multivariate_benchmark
+python scripts/download_forecasters.py --model-root checkpoints
+python scripts/download_forecasters.py --model-root checkpoints --verify-only
 ```
 
-### 3. Paired `JointBridge` Control, Ablation & Index Pruning (Section 6.3, Tables 4–5, Figs. 5b–d & 6a–b)
-
-Run the paired comparison between `OrthoBridge` and hard-anchored `JointBridge` on identical two-anchor `block` intervals across both Test and Validation splits (Table 4 & Figure 5b):
+Use separate environments for the reference PyTorch versions. Install the corresponding line inside each environment. In the Moirai environment, install the pinned uni2ts source after its runtime dependencies to avoid its legacy upstream version bounds.
 
 ```bash
-python scripts/run_imputation_benchmark.py \
-    --datasets principal20 \
-    --methods ortho_calibrated,joint_bridge \
-    --modes block \
-    --paired-joint-bridge \
-    --output-dir outputs/imputation_joint_bridge
+python -m pip install ".[forecast]" "torch==2.5.1"   # Chronos-2
+python -m pip install ".[forecast]" "torch==2.10.0"  # TimesFM 3.0 or Moirai-2
+# Moirai-2 only
+python -m pip install --no-deps "git+https://github.com/SalesforceAIResearch/uni2ts.git@cfd46d4510ed8896f263116f32928eede05b0a75"
 ```
 
-Run the 6-dataset component ablation ladder (`ortho_base` -> `ortho_top1_hard` -> `ortho_fixed` -> `ortho_calibrated`) and the paired `scan` vs. `tree` runtime and candidate-pruning benchmark (Figure 5c–d, Table 5, and Figure 6a–b):
+## Reproducing the paper
+
+Run commands from the checkout root and use an empty output directory for a new experiment. Set `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1` and `MKL_NUM_THREADS=1` for single-thread timing. Absolute timings depend on the host.
+
+### Figures 1 and 4
+
+Recompute the two ERCOT gaps, DTW matches, eight-donor bounds and decomposition fits on Seattle-Loop, Solar-1h and Exchange. `paper_examples.json` contains the repairs, plotted coordinates and fitted parameters.
 
 ```bash
-python scripts/run_ablation_and_efficiency.py \
-    --output-dir outputs/ablation_efficiency
+python scripts/run_paper_examples.py --output-dir outputs/paper_examples
 ```
 
-### 4. Downstream & Natural-Missingness 96-Step Forecasting (Section 6.4, Tables 6–7, Fig. 6c–d)
+### Section 6.2 · Table 3, Figures 7 and 8a
 
-After installing `.[forecast]` + `uni2ts` (and optionally pre-downloading weights into `checkpoints/`), run natural sensor dropouts (Table 7), controlled `block`/`tail` missingness across the 20 datasets (Table 6), or `--task both`:
+The 20-dataset test evaluates 14 methods at rates 0.1–0.5, seeds 42–46, with block and tail masks. `summary_metrics.csv` contains the ranked main table, `rate_curves.csv` the rate curves, and `summary_metrics.json` the domain breakdown.
 
 ```bash
-# Table 7 & Fig. 6d: Natural sensor dropouts across 5 streams (no artificial masking)
-python scripts/run_downstream_forecast.py \
-    --task natural \
-    --methods all14 \
-    --forecasters chronos2,timesfm3,moirai2_small \
-    --checkpoints-dir checkpoints \
-    --device cuda:0 \
-    --output-dir outputs/downstream_forecast
-
-# Table 6 & Fig. 6c: Controlled block & tail missingness across the 20 principal datasets
-python scripts/run_downstream_forecast.py \
-    --task controlled \
-    --methods all14 \
-    --forecasters chronos2,timesfm3,moirai2_small \
-    --checkpoints-dir checkpoints \
-    --device cuda:0 \
-    --output-dir outputs/downstream_forecast
+python scripts/run_imputation_benchmark.py --datasets principal20 --methods all14 --device cuda:0 --output-dir outputs/main
 ```
 
-*(Omit `--checkpoints-dir checkpoints` to stream pinned weights directly from Hugging Face, or use `--methods non_neural` for a fast training-free run without neural imputers.)*
+### Section 6.2 · Table 4
+
+Compare UV, station-wide outages (MV-sync) and target-only outages (MV-target). See `mv_comparison_summary.csv` and `mv_per_dataset.csv`.
+
+```bash
+python scripts/run_multivariate_benchmark.py --datasets mv10 --methods all6 --views UV,MV-sync,MV-target --device cuda:0 --output-dir outputs/multivariate
+```
+
+### Section 6.3 · Table 5, Figure 8b
+
+Compare both methods on identical two-anchor gaps. The `joint_bridge_paired` section of `summary_metrics.json` covers test and validation, including paired wins, ties and losses.
+
+```bash
+python scripts/run_imputation_benchmark.py --datasets principal20 --methods ortho_calibrated,joint_bridge --modes block --paired-joint-bridge --output-dir outputs/paired
+```
+
+### Section 6.3 · Table 6, Figures 8c–d and 9a–b
+
+Run the six-dataset ablations and paired scan/tree timings, then the full 20-dataset auto-routing workload. See `ablation_efficiency_summary.json`, `timing_by_dataset.csv` and `auto_efficiency.json`.
+
+```bash
+python scripts/run_ablation_and_efficiency.py --output-dir outputs/ablation_efficiency
+python scripts/run_imputation_benchmark.py --auto-efficiency --output-dir outputs/auto_routing
+```
+
+### Section 6.4 · Tables 7–8, Figures 9c–d
+
+Train all imputation methods in the neural environment and compute repaired histories once. In each forecasting environment run the command for that model against the same output directory. Table 7 covers controlled outages across 20 datasets. Table 8 scores five naturally incomplete series at zero artificial masking.
+
+```bash
+python scripts/run_downstream_forecast.py --task both --methods all14 --prepare-only --device cuda:0 --output-dir outputs/downstream_forecast
+python scripts/run_downstream_forecast.py --task both --methods all14 --forecasters chronos2 --use-prepared --model-root checkpoints --device cuda:0 --output-dir outputs/downstream_forecast
+python scripts/run_downstream_forecast.py --task both --methods all14 --forecasters timesfm3 --use-prepared --model-root checkpoints --device cuda:0 --output-dir outputs/downstream_forecast
+python scripts/run_downstream_forecast.py --task both --methods all14 --forecasters moirai2_small --use-prepared --model-root checkpoints --device cuda:0 --output-dir outputs/downstream_forecast
+```
+
+`controlled_forecast_summary.csv`, `natural_forecast_summary.csv` and `downstream_forecast_summary.json` summarize per-case metrics. The cross-model mean requires all three models. To run end to end in one compatible environment, omit `--use-prepared` and `--prepare-only`. `--task controlled` or `--task natural` selects a single table.
+
+### Small CPU reproduction check
+
+With `.[baselines]` installed, the following command runs one real test origin through the main pipeline. This check covers a single dataset and mask condition. See `configs/cold_start.json` for the clean-install recipe and expected output columns.
+
+```bash
+python scripts/run_imputation_benchmark.py --datasets exchange_rate --methods ortho_calibrated,linear,kdtree_knn --modes block --rates 0.1 --seeds 42 --max-origins 1 --output-dir outputs/cpu_smoke
+```

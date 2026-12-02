@@ -3,9 +3,9 @@
 Evaluates ``OrthoBridge`` and selected baselines under the paper's chronological
 70/10/20 protocol, aggregating NMAE and NMSE hierarchically across origins,
 seeds, missing rates, datasets, and mask modes. Also records missing-rate curves
-(Figure 4), domain breakdowns (Figure 5a), paired ``JointBridge`` comparisons on
-identical two-anchor ``block`` intervals (Table 4 & Figure 5b), and 20-dataset
-``auto`` routing efficiency and pair pruning statistics (Table 5).
+(Figure 7), domain breakdowns (Figure 8a), paired ``JointBridge`` comparisons on
+identical two-anchor ``block`` intervals (Table 5 & Figure 8b), and 20-dataset
+``auto`` routing efficiency and pair pruning statistics (Table 6).
 """
 
 from __future__ import annotations
@@ -14,6 +14,8 @@ import argparse
 from collections import Counter, defaultdict
 import csv
 import json
+from importlib.util import find_spec
+from itertools import product
 from pathlib import Path
 import statistics
 import sys
@@ -21,13 +23,15 @@ import sys
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+if find_spec("orthobridge") is None:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from orthobridge.baselines import ALL_SUPPORTED_METHODS, PAPER_14_METHODS, build_fitted_method
 from orthobridge.protocol import (
     DEFAULT_CALIBRATION_SHRINKAGES,
     calibrate_shrinkage,
     compute_metrics,
+    evaluation_axes,
     load_benchmark_series,
     make_masked_window,
 )
@@ -72,7 +76,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--methods",
         type=str,
-        default="non_neural",
+        default="all14",
         help="Comma-separated methods or presets ('all14', 'non_neural', 'joint_bridge', ...)",
     )
     parser.add_argument(
@@ -94,6 +98,9 @@ def parse_args() -> argparse.Namespace:
         help="Comma-separated test evaluation seeds",
     )
     parser.add_argument("--split", choices=("test", "validation"), default="test")
+    parser.add_argument("--max-origins", type=int, help="First N origins per dataset and split (smoke run)")
+    parser.add_argument("--auto-efficiency", action="store_true",
+                        help="Run only Table 6 auto routing, including validation and zero-rate test controls")
     parser.add_argument("--backend", choices=("auto", "tree", "scan"), default="auto")
     parser.add_argument(
         "--paired-joint-bridge",
@@ -199,14 +206,14 @@ def run_paired_jb_split(
     split: str,
     backend: str,
     shrinkage_map: dict[str, float],
+    max_origins: int | None,
 ) -> dict:
     """Evaluate OrthoBridge and JointBridge strictly on shared two-anchor block intervals."""
     paired_buckets: dict[tuple[str, str, str, float, int], list[tuple[float, float]]] = defaultdict(list)
-    verdicts = {metric: Counter() for metric in ("nmae", "nmse")}
     eff_seeds = seeds if split == "test" else [42]
 
     for prep in prepared_list:
-        origins = prep.test_origins if split == "test" else prep.validation_origins
+        origins = (prep.test_origins if split == "test" else prep.validation_origins)[:max_origins]
         if not origins or len(prep.bank) == 0:
             continue
         ortho = build_fitted_method(
@@ -237,15 +244,12 @@ def run_paired_jb_split(
                     paired_buckets[("joint_bridge", prep.dataset_id, "block", rate, seed)].append(
                         (sc_j["nmae"], sc_j["nmse"])
                     )
-                    for metric in ("nmae", "nmse"):
-                        outcome = (
-                            "wins"
-                            if sc_o[metric] < sc_j[metric]
-                            else ("losses" if sc_o[metric] > sc_j[metric] else "ties")
-                        )
-                        verdicts[metric][outcome] += 1
+    return summarize_pairs(paired_buckets, [p.dataset_id for p in prepared_list], rates, eff_seeds)
 
-    dids = [p.dataset_id for p in prepared_list]
+
+def summarize_pairs(paired_buckets, dids, rates, eff_seeds) -> dict:
+    if not paired_buckets:
+        return {"queries": 0}
     ortho_modes, _ = aggregate_hierarchy(
         paired_buckets, "ortho_calibrated", dids, ["block"], rates, eff_seeds
     )
@@ -254,13 +258,21 @@ def run_paired_jb_split(
     )
     o_nmae, o_nmse = ortho_modes["block"]
     j_nmae, j_nmse = jb_modes["block"]
+    verdicts = {metric: Counter() for metric in ("nmae", "nmse")}
+    for key, ortho_scores in paired_buckets.items():
+        method, *condition = key
+        if method != "ortho_calibrated":
+            continue
+        for ortho, joint in zip(ortho_scores, paired_buckets[("joint_bridge", *condition)], strict=True):
+            for metric, a, b in zip(verdicts, ortho, joint):
+                verdicts[metric]["wins" if a < b else "losses" if a > b else "ties"] += 1
     total_q = sum(verdicts["nmae"].values())
     return {
         "queries": total_q,
         "nmae": {
             "joint_bridge": round(j_nmae, 6),
             "ortho_calibrated": round(o_nmae, 6),
-            "reduction_pct": round(100.0 * (1.0 - o_nmae / j_nmae), 4),
+            "reduction_pct": round(100.0 * (1.0 - o_nmae / j_nmae), 4) if j_nmae else None,
             "wins": verdicts["nmae"]["wins"],
             "ties": verdicts["nmae"]["ties"],
             "losses": verdicts["nmae"]["losses"],
@@ -268,7 +280,7 @@ def run_paired_jb_split(
         "nmse": {
             "joint_bridge": round(j_nmse, 6),
             "ortho_calibrated": round(o_nmse, 6),
-            "reduction_pct": round(100.0 * (1.0 - o_nmse / j_nmse), 4),
+            "reduction_pct": round(100.0 * (1.0 - o_nmse / j_nmse), 4) if j_nmse else None,
             "wins": verdicts["nmse"]["wins"],
             "ties": verdicts["nmse"]["ties"],
             "losses": verdicts["nmse"]["losses"],
@@ -280,20 +292,31 @@ def main() -> None:
     args = parse_args()
     dataset_keys = resolve_datasets(args.datasets, args.data_dir)
     methods = resolve_methods(args.methods)
-    modes = [m.strip() for m in args.modes.split(",") if m.strip()]
-    rates = [float(r) for r in args.rates.split(",") if r.strip()]
-    seeds = [int(s) for s in args.seeds.split(",") if s.strip()] if args.split == "test" else [42]
-
+    modes, rates, test_seeds = evaluation_axes(args.modes, args.rates, args.seeds, args.max_origins)
+    seeds = test_seeds if args.split == "test" else [42]
+    if not dataset_keys or not methods:
+        raise ValueError("Select at least one dataset and one method")
     prepared_list = [load_benchmark_series(k, args.data_dir) for k in dataset_keys]
+    if len({p.dataset_id for p in prepared_list}) != len(prepared_list):
+        raise ValueError("Each dataset may be selected only once")
     shrinkage_map = (
         calibrate_shrinkage(prepared_list)
         if args.recalibrate
         else dict(DEFAULT_CALIBRATION_SHRINKAGES)
     )
 
+    if args.auto_efficiency:
+        from auto_routing import run_auto_routing
+
+        efficiency = run_auto_routing(prepared_list, modes, rates, test_seeds, args.max_origins, shrinkage_map)
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        path = args.output_dir / "auto_efficiency.json"
+        path.write_text(json.dumps(efficiency, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        print(f"Saved auto routing and scan parity measurements to {path}")
+        return
+
     origin_buckets: dict[tuple[str, str, str, float, int], list[tuple[float, float]]] = defaultdict(list)
     paired_jb_buckets: dict[tuple[str, str, str, float, int], list[tuple[float, float]]] = defaultdict(list)
-    paired_jb_verdicts = {metric: Counter() for metric in ("nmae", "nmse")}
     both_jb_and_ortho = "ortho_calibrated" in methods and "joint_bridge" in methods
 
     ortho_eff = {
@@ -306,108 +329,79 @@ def main() -> None:
     }
 
     for prep in prepared_list:
-        origins = prep.test_origins if args.split == "test" else prep.validation_origins
+        origins = (prep.test_origins if args.split == "test" else prep.validation_origins)[:args.max_origins]
         if not origins or len(prep.bank) == 0:
-            continue
+            raise ValueError(f"No benchmark origins or complete training donors for {prep.dataset_id}")
 
-        fitted = {
-            method: build_fitted_method(
-                method,
-                prep,
-                backend=args.backend,
-                shrinkage_map=shrinkage_map,
-                device=args.device,
-                neural_epochs=args.neural_epochs,
-            )
-            for method in methods
-        }
         print(
             f"[{prep.paper_name:13s}] T={len(prep.series):8d}, P={prep.period:5d}, "
             f"donors={len(prep.bank):3d}, origins={len(origins)}"
         )
 
         seen_ortho_build = False
-        for seed in seeds:
-            for mode in modes:
-                for rate in rates:
-                    for origin in origins:
-                        win = make_masked_window(
-                            prep, origin=origin, mode=mode, rate=rate, seed=seed, split=args.split
+        for method in methods:
+            runner = build_fitted_method(
+                method, prep, backend=args.backend, shrinkage_map=shrinkage_map,
+                device=args.device, neural_epochs=args.neural_epochs,
+            )
+            for seed, mode, rate, origin in product(seeds, modes, rates, origins):
+                win = make_masked_window(
+                    prep, origin=origin, mode=mode, rate=rate, seed=seed, split=args.split
+                )
+                if not win.hidden.any() or not win.observed.any():
+                    continue
+
+                interior_only = not (
+                    np.isnan(win.raw_masked[0]) or np.isnan(win.raw_masked[-1])
+                )
+                if method == "joint_bridge" and (not interior_only or mode != "block"):
+                    continue
+                imputed, diag = runner.impute_fn(win.raw_masked, win.inference_seed)
+                scores = compute_metrics(
+                    imputed, win.truth, win.hidden, prep.score_scale
+                )
+                if (both_jb_and_ortho and mode == "block" and interior_only
+                        and method in ("ortho_calibrated", "joint_bridge")):
+                    paired_jb_buckets[(method, prep.dataset_id, mode, rate, seed)].append(
+                        (scores["nmae"], scores["nmse"])
+                    )
+                origin_buckets[(method, prep.dataset_id, mode, rate, seed)].append(
+                    (scores["nmae"], scores["nmse"])
+                )
+
+                if method == "ortho_calibrated" and diag:
+                    if not seen_ortho_build and "forward" in diag["index_build"]:
+                        fwd = diag["index_build"]["forward"]
+                        ortho_eff["fit_seconds"] += float(
+                            fwd.get("reference_preparation_seconds", 0.0)
                         )
-                        if not win.hidden.any() or not win.observed.any():
-                            continue
-
-                        interior_only = not (
-                            np.isnan(win.raw_masked[0]) or np.isnan(win.raw_masked[-1])
+                        ortho_eff["tree_build_seconds"] += float(
+                            fwd.get("tree_build_seconds", 0.0)
                         )
-                        win_scores = {}
-
-                        for method, runner in fitted.items():
-                            if method == "joint_bridge" and not interior_only:
-                                continue
-                            imputed, diag = runner.impute_fn(win.raw_masked, win.inference_seed)
-                            scores = compute_metrics(
-                                imputed, win.truth, win.hidden, prep.score_scale
+                        seen_ortho_build = True
+                    ortho_eff["query_seconds_by_mode"][mode] += float(
+                        diag.get("query_seconds", 0.0)
+                    )
+                    ortho_eff["queries_by_mode"][mode] += 1
+                    if mode == "block":
+                        int_gaps = sum(
+                            1 for g in diag.get("gaps", []) if g.get("kind") == "internal"
+                        )
+                        if int_gaps > 0:
+                            n_prime = int(diag.get("reference_count", len(prep.bank))) + 1
+                            ortho_eff["pair_evaluations"] += int(
+                                diag.get("pair_evaluations", 0)
                             )
-                            win_scores[method] = scores
-                            origin_buckets[(method, prep.dataset_id, mode, rate, seed)].append(
-                                (scores["nmae"], scores["nmse"])
-                            )
+                            ortho_eff["pair_possible"] += int_gaps * (n_prime ** 2)
 
-                            if method == "ortho_calibrated" and diag:
-                                if not seen_ortho_build and "index_build" in diag:
-                                    fwd = diag["index_build"].get("forward", {})
-                                    ortho_eff["fit_seconds"] += float(
-                                        fwd.get("reference_preparation_seconds", 0.0)
-                                    )
-                                    ortho_eff["tree_build_seconds"] += float(
-                                        fwd.get("tree_build_seconds", 0.0)
-                                    )
-                                    seen_ortho_build = True
-                                ortho_eff["query_seconds_by_mode"][mode] += float(
-                                    diag.get("query_seconds", 0.0)
-                                )
-                                ortho_eff["queries_by_mode"][mode] += 1
-                                if mode == "block":
-                                    int_gaps = sum(
-                                        1 for g in diag.get("gaps", []) if g.get("kind") == "internal"
-                                    )
-                                    if int_gaps > 0:
-                                        n_prime = int(diag.get("reference_count", len(prep.bank))) + 1
-                                        ortho_eff["pair_evaluations"] += int(
-                                            diag.get("pair_evaluations", 0)
-                                        )
-                                        ortho_eff["pair_possible"] += int_gaps * (n_prime ** 2)
-
-                        if (
-                            both_jb_and_ortho
-                            and mode == "block"
-                            and interior_only
-                            and "ortho_calibrated" in win_scores
-                            and "joint_bridge" in win_scores
-                        ):
-                            sc_o = win_scores["ortho_calibrated"]
-                            sc_j = win_scores["joint_bridge"]
-                            paired_jb_buckets[
-                                ("ortho_calibrated", prep.dataset_id, "block", rate, seed)
-                            ].append((sc_o["nmae"], sc_o["nmse"]))
-                            paired_jb_buckets[
-                                ("joint_bridge", prep.dataset_id, "block", rate, seed)
-                            ].append((sc_j["nmae"], sc_j["nmse"]))
-                            for metric in ("nmae", "nmse"):
-                                outcome = (
-                                    "wins"
-                                    if sc_o[metric] < sc_j[metric]
-                                    else ("losses" if sc_o[metric] > sc_j[metric] else "ties")
-                                )
-                                paired_jb_verdicts[metric][outcome] += 1
+            del runner
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     dids = [p.dataset_id for p in prepared_list]
     summary_rows = []
     per_dataset_rows = []
 
-    print("\n=== Aggregate Benchmark Summary (Section 6.2, Table 2) ===")
+    print("\n=== Aggregate Benchmark Summary (Section 6.2, Table 3) ===")
     print(
         f"{'Method':20s}  {'Overall NMAE':>12s}  {'Overall NMSE':>12s}  "
         f"{'Block NMAE':>10s}  {'Tail NMAE':>10s}"
@@ -420,10 +414,10 @@ def main() -> None:
         )
         per_ds_by_method[method] = per_ds
         overall_nmae = (
-            statistics.fmean(v[0] for v in mode_metrics.values()) if mode_metrics else float("nan")
+            statistics.fmean(v[0] for v in per_ds.values()) if per_ds else float("nan")
         )
         overall_nmse = (
-            statistics.fmean(v[1] for v in mode_metrics.values()) if mode_metrics else float("nan")
+            statistics.fmean(v[1] for v in per_ds.values()) if per_ds else float("nan")
         )
         b_nmae, b_nmse = mode_metrics.get("block", (float("nan"), float("nan")))
         t_nmae, t_nmse = mode_metrics.get("tail", (float("nan"), float("nan")))
@@ -453,7 +447,15 @@ def main() -> None:
                     "nmse": round(dm, 6),
                 })
 
-    # Missing-rate curves (Figure 4)
+    # Rank only methods evaluated on the same full support. JointBridge is a paired control.
+    full_means = {name: statistics.fmean(pair[0] for pair in values.values())
+                  for name, values in per_ds_by_method.items() if name != "joint_bridge" and values}
+    for row in summary_rows:
+        mean = full_means.get(row["method"])
+        row["rank"] = None if mean is None else 1 + sum(other < mean for other in full_means.values())
+    summary_rows.sort(key=lambda row: row["rank"] if row["rank"] is not None else len(methods) + 1)
+
+    # Missing-rate curves (Figure 7)
     rate_curve_rows = []
     for mode in modes:
         for rate in rates:
@@ -471,7 +473,7 @@ def main() -> None:
                         "nmse": round(rm, 6),
                     })
 
-    # Domain breakdown (Figure 5a)
+    # Domain breakdown (Figure 8a)
     domain_nmae: dict[str, dict[str, float]] = {}
     for group_label, raw_domains in DOMAIN_GROUPS.items():
         group_ids = [p.dataset_id for p in prepared_list if p.domain in raw_domains]
@@ -483,51 +485,18 @@ def main() -> None:
             if vals:
                 domain_nmae[group_label][method] = round(statistics.fmean(vals), 6)
 
-    # Paired JointBridge summary (Section 6.3, Table 4 & Figure 5b)
+    # Paired JointBridge summary (Section 6.3, Table 5 & Figure 8b)
     paired_jb_summary = {}
+    if both_jb_and_ortho and "block" in modes:
+        paired_jb_summary[args.split] = summarize_pairs(
+            paired_jb_buckets, dids, rates, seeds
+        )
     if args.paired_joint_bridge:
-        print("\n=== Paired JointBridge Comparison on Two-Anchor Block Gaps (Table 4) ===")
         for sp in ("test", "validation"):
-            paired_jb_summary[sp] = run_paired_jb_split(
-                prepared_list, [0.1, 0.2, 0.3, 0.4, 0.5], [42, 43, 44, 45, 46], sp, args.backend, shrinkage_map
-            )
-            for metric in ("nmae", "nmse"):
-                info = paired_jb_summary[sp][metric]
-                print(
-                    f"  {sp:10s} {metric.upper():4s}: JointBridge={info['joint_bridge']:.4f}  "
-                    f"OrthoBridge={info['ortho_calibrated']:.4f}  ({ -info['reduction_pct']:+.2f}%)"
+            if sp not in paired_jb_summary:
+                paired_jb_summary[sp] = run_paired_jb_split(
+                    prepared_list, rates, test_seeds, sp, args.backend, shrinkage_map, args.max_origins
                 )
-    elif both_jb_and_ortho and paired_jb_buckets:
-        o_m, _ = aggregate_hierarchy(
-            paired_jb_buckets, "ortho_calibrated", dids, ["block"], rates, seeds
-        )
-        j_m, _ = aggregate_hierarchy(
-            paired_jb_buckets, "joint_bridge", dids, ["block"], rates, seeds
-        )
-        o_nmae, o_nmse = o_m["block"]
-        j_nmae, j_nmse = j_m["block"]
-        paired_jb_summary[args.split] = {
-            "queries": sum(paired_jb_verdicts["nmae"].values()),
-            "nmae": {
-                "joint_bridge": round(j_nmae, 6),
-                "ortho_calibrated": round(o_nmae, 6),
-                "reduction_pct": round(100.0 * (1.0 - o_nmae / j_nmae), 4),
-            },
-            "nmse": {
-                "joint_bridge": round(j_nmse, 6),
-                "ortho_calibrated": round(o_nmse, 6),
-                "reduction_pct": round(100.0 * (1.0 - o_nmse / j_nmse), 4),
-            },
-        }
-        print("\n=== Paired JointBridge Comparison on Shared Two-Anchor Block Gaps ===")
-        print(
-            f"  {args.split:10s} NMAE: JointBridge={j_nmae:.4f} -> OrthoBridge={o_nmae:.4f} "
-            f"(-{100.0 * (1.0 - o_nmae / j_nmae):.2f}%)"
-        )
-        print(
-            f"  {args.split:10s} NMSE: JointBridge={j_nmse:.4f} -> OrthoBridge={o_nmse:.4f} "
-            f"(-{100.0 * (1.0 - o_nmse / j_nmse):.2f}%)"
-        )
 
     # OrthoBridge 20-dataset auto-routing efficiency summary
     pruning_pct = (
@@ -536,6 +505,7 @@ def main() -> None:
         else None
     )
     efficiency_payload = {
+        "split": args.split, "workload": "positive-rate quality requests",
         "backend": args.backend,
         "fit_seconds": round(ortho_eff["fit_seconds"], 4),
         "tree_build_seconds": round(ortho_eff["tree_build_seconds"], 4),
@@ -548,6 +518,10 @@ def main() -> None:
     if pruning_pct is not None:
         print(f"\n[OrthoBridge Efficiency] two-anchor pair pruning = {pruning_pct:.2f}%")
 
+    for row in summary_rows:
+        for key, value in row.items():
+            if isinstance(value, float) and not np.isfinite(value):
+                row[key] = None
     csv_path = args.output_dir / "summary_metrics.csv"
     with csv_path.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=list(summary_rows[0].keys()))
@@ -567,7 +541,8 @@ def main() -> None:
             writer.writerows(rate_curve_rows)
 
     payload = {
-        "split": args.split,
+        "split": args.split, "datasets": dids, "modes": modes, "rates": rates, "seeds": seeds,
+        "max_origins": args.max_origins,
         "shrinkage_map": shrinkage_map,
         "results": summary_rows,
         "domain_nmae": domain_nmae,
@@ -577,7 +552,7 @@ def main() -> None:
         payload["joint_bridge_paired"] = paired_jb_summary
 
     (args.output_dir / "summary_metrics.json").write_text(
-        json.dumps(payload, indent=2) + "\n",
+        json.dumps(payload, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     print(f"\nSaved summary table and detailed metrics to {args.output_dir}")

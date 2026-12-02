@@ -43,7 +43,7 @@ PAPER_14_METHODS = (
     "helix",
 )
 
-# The 6 multichannel baselines evaluated under MV-sync and MV-target (Section 6.2, Table 3).
+# The 6 multichannel baselines evaluated under MV-sync and MV-target (Section 6.2, Table 4).
 MV_SUPPORTED_METHODS = (
     "graph_laplacian",
     "brits",
@@ -204,7 +204,7 @@ def build_fitted_multivariate_method(
 ) -> FittedMethod:
     """Fit a multichannel baseline strictly on ``prepared``'s training prefix.
 
-    Following the paper's protocol (Section 6.2, Table 3), each multivariate
+    Following the paper's protocol (Section 6.2, Table 4), each multivariate
     baseline is fitted once on the training prefix ``[0, fit_end)`` (with
     target-channel training masks for neural models) and queried identically
     under both ``MV-sync`` and ``MV-target`` test/validation masks. The returned

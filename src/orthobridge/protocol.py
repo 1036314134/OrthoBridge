@@ -158,6 +158,20 @@ def evaluation_mask_seed(
     return int(_json_digest(parts)[:15], 16)
 
 
+def evaluation_axes(modes_arg: str, rates_arg: str, seeds_arg: str, max_origins: int | None):
+    """Validate the axes used to average quality metrics in bounded and full runs."""
+    modes = [v.strip() for v in modes_arg.split(",")]
+    rates = [float(v) for v in rates_arg.split(",")]
+    seeds = [int(v) for v in seeds_arg.split(",")]
+    if any(not axis or len(axis) != len(set(axis)) for axis in (modes, rates, seeds)):
+        raise ValueError("Provide a nonempty list of distinct values for each evaluation axis")
+    if any(mode not in MODES for mode in modes) or any(not 0 < rate < 1 for rate in rates):
+        raise ValueError("Use point/block/tail modes and quality rates strictly between 0 and 1")
+    if max_origins is not None and max_origins < 1:
+        raise ValueError("--max-origins must be positive")
+    return modes, rates, seeds
+
+
 def training_starts(
     target: np.ndarray,
     fit_end: int,
@@ -213,8 +227,11 @@ def mask_target(values: np.ndarray, mode: str, rate: float, seed: int) -> np.nda
 # ---------------------------------------------------------------------------
 
 def default_data_dir() -> Path:
-    """Return the bundled ``data/`` directory at the repository root."""
-    return Path(__file__).resolve().parents[2] / "data"
+    """Locate the benchmark files in a source checkout or the current repository."""
+    checkout = Path(__file__).resolve().parents[2] / "data"
+    if (checkout / "datasets_metadata.json").is_file():
+        return checkout
+    return Path.cwd() / "data"
 
 
 def load_benchmark_series(

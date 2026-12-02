@@ -1,4 +1,4 @@
-"""Run the 10-dataset multivariate outage comparison (Section 6.2, Table 3).
+"""Run the 10-dataset multivariate outage comparison (Section 6.2, Table 4).
 
 Compares univariate ``OrthoBridge`` (``UV``) against the 6 multichannel baselines
 (``graph_laplacian``, ``brits``, ``csdi``, ``saits``, ``imputeformer``, ``helix``)
@@ -12,6 +12,7 @@ import argparse
 from collections import defaultdict
 import csv
 import json
+from importlib.util import find_spec
 from pathlib import Path
 import statistics
 import sys
@@ -19,7 +20,8 @@ import sys
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+if find_spec("orthobridge") is None:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from orthobridge.baselines import (
     MV_SUPPORTED_METHODS,
@@ -29,6 +31,7 @@ from orthobridge.baselines import (
 from orthobridge.protocol import (
     DEFAULT_CALIBRATION_SHRINKAGES,
     compute_metrics,
+    evaluation_axes,
     load_multivariate_series,
     make_multivariate_masked_window,
 )
@@ -48,7 +51,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--methods",
         type=str,
-        default="graph_laplacian",
+        default="all6",
         help="Multivariate baselines: 'all6', 'graph_laplacian', or comma-separated subset",
     )
     parser.add_argument(
@@ -61,7 +64,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--rates", type=str, default="0.1,0.2,0.3,0.4,0.5")
     parser.add_argument("--seeds", type=str, default="42,43,44,45,46")
     parser.add_argument("--split", choices=("test", "validation"), default="test")
-    parser.add_argument("--device", type=str, default="cuda:0")
+    parser.add_argument("--max-origins", type=int, help="First N origins per dataset (smoke run)")
+    parser.add_argument("--device", type=str, default="cpu")
     parser.add_argument("--neural-epochs", type=int, default=50)
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs/multivariate_benchmark")
     return parser.parse_args()
@@ -139,16 +143,18 @@ def main() -> None:
         if v not in ("UV", "MV-sync", "MV-target"):
             raise ValueError(f"Unsupported view {v!r}; expected UV, MV-sync, or MV-target")
 
-    modes = [m.strip() for m in args.modes.split(",") if m.strip()]
-    rates = [float(r) for r in args.rates.split(",") if r.strip()]
-    seeds = [int(s) for s in args.seeds.split(",") if s.strip()] if args.split == "test" else [42]
-
+    modes, rates, test_seeds = evaluation_axes(args.modes, args.rates, args.seeds, args.max_origins)
+    seeds = test_seeds if args.split == "test" else [42]
+    if not dataset_keys or not views or not mv_methods or len(set(views)) != len(views) or len(set(mv_methods)) != len(mv_methods):
+        raise ValueError("Select nonempty, distinct datasets, views, and methods")
     prepared_list = [load_multivariate_series(k, args.data_dir) for k in dataset_keys]
+    if len({p.dataset_id for p in prepared_list}) != len(prepared_list):
+        raise ValueError("Each dataset may be selected only once")
     buckets: dict[tuple[str, str, str, str, float, int], list[tuple[float, float]]] = defaultdict(list)
 
     for prep_mv in prepared_list:
         uv = prep_mv.univariate
-        origins = uv.test_origins if args.split == "test" else uv.validation_origins
+        origins = (uv.test_origins if args.split == "test" else uv.validation_origins)[:args.max_origins]
         if not origins:
             continue
 
@@ -246,9 +252,11 @@ def main() -> None:
                                         sc_pair
                                     )
 
+                del runner
+
     dids = [p.dataset_id for p in prepared_list]
     summary_rows = []
-    print("\n=== Multivariate Outage Comparison (Section 6.2, Table 3) ===")
+    print("\n=== Multivariate Outage Comparison (Section 6.2, Table 4) ===")
     print(
         f"{'Setting':10s}  {'Method':18s}  {'Overall NMAE':>12s}  {'Overall NMSE':>12s}  "
         f"{'Block NMAE':>10s}  {'Tail NMAE':>10s}"
@@ -277,6 +285,19 @@ def main() -> None:
             )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
+    per_dataset = [
+        {"dataset_id": did, "setting": row["setting"], "method": row["method"],
+         **aggregate_setting(buckets, row["setting"], row["method"], [did], modes, rates, seeds)}
+        for did in dids for row in summary_rows
+    ]
+    for row in [*per_dataset, *summary_rows]:
+        for key, value in row.items():
+            if isinstance(value, float) and not np.isfinite(value):
+                row[key] = None
+    with (args.output_dir / "mv_per_dataset.csv").open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(per_dataset[0]))
+        writer.writeheader()
+        writer.writerows(per_dataset)
     csv_path = args.output_dir / "mv_comparison_summary.csv"
     if summary_rows:
         with csv_path.open("w", encoding="utf-8", newline="") as fh:
@@ -287,7 +308,8 @@ def main() -> None:
     json_path = args.output_dir / "mv_comparison_summary.json"
     json_path.write_text(
         json.dumps(
-            {"split": args.split, "datasets": dids, "results": summary_rows},
+            {"split": args.split, "datasets": dids, "modes": modes, "rates": rates, "seeds": seeds,
+             "max_origins": args.max_origins, "results": summary_rows},
             indent=2,
         )
         + "\n",

@@ -20,20 +20,33 @@ baselines = [
 neural = [
     "scipy>=1.10",
     "torch>=2.1",
-    "pypots>=1.5",
+    "pypots==1.5",
+    "transformers==4.57.6",
 ]
 forecast = [
     "scipy>=1.10",
     "torch>=2.1",
-    "huggingface_hub>=0.24",
-    "safetensors>=0.4",
-    "chronos-forecasting>=2.0",
+    "huggingface-hub>=0.34,<1",
+    "safetensors>=0.5.3",
+    "chronos-forecasting==2.2.2",
+    "transformers==4.57.6",
     "timesfm==3.0.2",
-    "lightning>=2.0",
-    "gluonts>=0.14",
-    "einops>=0.7",
-    "jaxtyping>=0.2.24",
+    "lightning==2.4.0",
+    "gluonts==0.16.2",
+    "einops==0.8.2",
+    "jaxtyping==0.3.11",
+    "python-dotenv>=1,<2",
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"orthobridge.baselines" = [
+    "timemixer/source.json", "timemixer/source/*/LICENSE",
+    "timemixer/source/*/layers/*.py", "timemixer/source/*/models/*.py", "timemixer/source/*/utils/*.py",
+]
+
+[tool.setuptools.data-files]
+"share/orthobridge/configs" = ["configs/paper_models.json"]

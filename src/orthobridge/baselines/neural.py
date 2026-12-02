@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from ..protocol import MODES, RATES, WINDOW_LENGTH, mask_target, stable_seed
+from ..protocol import MODES, WINDOW_LENGTH, mask_target, stable_seed
 
 NEURAL_METHODS = ("brits", "csdi", "saits", "imputeformer", "timemixer", "helix")
 
@@ -158,6 +158,8 @@ class NeuralBaselineImputer:
         self.method = method
         self.length = int(context_length)
         self.epochs = int(epochs)
+        if self.epochs < 1:
+            raise ValueError("Neural baselines require at least one training epoch")
         self.batch_size = int(batch_size)
         # HELIX has higher peak activation memory, so we accumulate micro-batches of size 2
         # to preserve the same effective batch size as the other baselines.
@@ -292,6 +294,8 @@ class NeuralBaselineImputer:
                         loss = (pred[ind] - inp["X_ori"][ind]).square().mean()
                     else:
                         loss = self.model(inp, calc_criterion=True)["loss"]
+                    if not self.torch.isfinite(loss):
+                        raise FloatingPointError(f"Nonfinite training loss for {self.method}, epoch {epoch + 1}")
                     (loss * (len(part) / len(ids))).backward()
 
                 self.optimizer.step()
@@ -337,6 +341,10 @@ class NeuralBaselineImputer:
             else:
                 pred = self.model(inp)["imputation"].detach().cpu().numpy()
 
+        if pred.shape != (1, self.length, self.channels):
+            raise ValueError(f"Unexpected {self.method} output shape {pred.shape}")
         out = np.asarray(pred, dtype=np.float64)[0] * self.scale + self.center
         out[obs] = raw[obs]
+        if not np.isfinite(out).all():
+            raise FloatingPointError(f"Nonfinite imputation from {self.method}")
         return out[:, 0].copy() if was_1d else out.copy()

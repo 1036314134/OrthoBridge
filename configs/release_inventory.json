@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "baselines": {
+    "linear": {
+      "target": "orthobridge.baselines.classical:linear_impute"
+    },
+    "seasonal": {
+      "target": "orthobridge.baselines.classical:seasonal_impute"
+    },
+    "hankel_softimpute": {
+      "target": "orthobridge.baselines.classical:HankelSoftImpute"
+    },
+    "graph_laplacian": {
+      "target": "orthobridge.baselines.classical:GraphLaplacianImputer"
+    },
+    "observed_knn": {
+      "target": "orthobridge.baselines.retrieval:retrieval_impute"
+    },
+    "kdtree_knn": {
+      "target": "orthobridge.baselines.retrieval:retrieval_impute"
+    },
+    "seasonal_knn": {
+      "target": "orthobridge.baselines.retrieval:retrieval_impute"
+    },
+    "edtwbi": {
+      "target": "orthobridge.baselines.edtwbi:two_sided_dtw"
+    },
+    "brits": {
+      "target": "orthobridge.baselines.neural:NeuralBaselineImputer"
+    },
+    "csdi": {
+      "target": "orthobridge.baselines.neural:NeuralBaselineImputer"
+    },
+    "saits": {
+      "target": "orthobridge.baselines.neural:NeuralBaselineImputer"
+    },
+    "imputeformer": {
+      "target": "orthobridge.baselines.neural:NeuralBaselineImputer"
+    },
+    "timemixer": {
+      "target": "orthobridge.baselines.neural:NeuralBaselineImputer"
+    },
+    "helix": {
+      "target": "orthobridge.baselines.neural:NeuralBaselineImputer"
+    }
+  },
+  "ablations": {
+    "ortho_base": {
+      "target": "orthobridge.ortho_bridge:OrthoBridgeIndex"
+    },
+    "ortho_top1_hard": {
+      "target": "orthobridge.ortho_bridge:OrthoBridgeIndex"
+    },
+    "ortho_fixed": {
+      "target": "orthobridge.ortho_bridge:OrthoBridgeIndex"
+    },
+    "ortho_calibrated": {
+      "target": "orthobridge.ortho_bridge:OrthoBridgeIndex"
+    },
+    "joint_bridge": {
+      "target": "orthobridge.joint_bridge:JointBridgeIndex"
+    }
+  },
+  "models": {
+    "chronos2": {
+      "target": "orthobridge.forecasters:FoundationForecaster"
+    },
+    "timesfm3": {
+      "target": "orthobridge.forecasters:FoundationForecaster"
+    },
+    "moirai2_small": {
+      "target": "orthobridge.forecasters:FoundationForecaster"
+    }
+  }
+}

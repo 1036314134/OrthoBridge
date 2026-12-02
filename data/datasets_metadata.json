@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "window_length": 512,
   "forecast_horizon": 96,
   "split_ratio": "70/10/20",
@@ -11,6 +11,38 @@
   "multivariate_benchmark_count": 10,
   "natural_missing_count": 5,
   "total_series_count": 21,
+  "split_convention": "Zero-based, half-open indices. Training [0, train_end), fitting [0, fit_end), validation [train_end, validation_end), test [validation_end, length). Each origin ends the 512-step history and begins the 96-step forecast horizon.",
+  "mask_rules": {
+    "modes": {
+      "point": "Sample finite target coordinates uniformly without replacement.",
+      "block": "Choose one uniform contiguous run in the ordered finite coordinates.",
+      "tail": "Hide the final finite coordinates."
+    },
+    "rates": [
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "count": "floor(rate * number_of_finite_targets + 0.5)",
+    "generator": "numpy.random.default_rng using the first 15 hex digits of SHA-256 of the UTF-8 JSON tuple (resource_id, source_record_key, channel_index, origin, mode, rate, effective_seed); see protocol.evaluation_mask_seed.",
+    "multivariate": "MV-sync hides all channels at target-masked times; MV-target hides only the target channel.",
+    "natural": "Retain the published missing values; no synthetic mask."
+  },
+  "seeds": {
+    "test": [
+      42,
+      43,
+      44,
+      45,
+      46
+    ],
+    "validation_mask": 20261010,
+    "validation_inference": 42,
+    "shrinkage_calibration": 20261030
+  },
+  "content_hash_encoding": "SHA-256 over little-endian float64 values in C row-major order; target is column zero in each bundled multivariate matrix.",
   "datasets": [
     {
       "dataset_id": "ett_hourly_ot",
@@ -91,7 +123,54 @@
         "LUFL",
         "LULL"
       ],
-      "mv_float64_sha256": "a46cbfb4ca271077d051c1c060db2156a5a0d45ac2b76354abf87ee8b1625bd2"
+      "mv_float64_sha256": "a46cbfb4ca271077d051c1c060db2156a5a0d45ac2b76354abf87ee8b1625bd2",
+      "source": {
+        "repository": "autogluon/fev_datasets",
+        "revision": "f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8",
+        "path": "ETT/1H/train-00000-of-00001.parquet",
+        "source_bytes": 531145,
+        "source_sha256": "e742c83a9eb6af84c2c4f8105193dbdde3cfc729d25be5985ffed96aae78581c",
+        "record_id": "ETTh1",
+        "target_name": "OT",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+          "https://arxiv.org/abs/2012.07436",
+          "https://github.com/zhouhaoyi/ETDataset"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/ETT/1H/train-00000-of-00001.parquet",
+        "collection_license": "other (per-source terms)"
+      },
+      "license": "CC-BY-ND-4.0",
+      "license_url": "https://github.com/zhouhaoyi/ETDataset/blob/1d16c8f4f943005d613b5bc962e9eeb06058cf07/LICENSE",
+      "license_scope": "Original ETT data; review the NoDerivatives condition for the FEV projection.",
+      "channels": [
+        "OT",
+        "HUFL",
+        "HULL",
+        "MUFL",
+        "MULL",
+        "LUFL",
+        "LULL"
+      ],
+      "splits": {
+        "train": [
+          0,
+          12194
+        ],
+        "fit": [
+          0,
+          11682
+        ],
+        "validation": [
+          12194,
+          13936
+        ],
+        "test": [
+          13936,
+          17420
+        ]
+      },
+      "description": "Power transformer oil temperature telemetry"
     },
     {
       "dataset_id": "fev_proenfo_gfc17",
@@ -167,7 +246,49 @@
         "target",
         "airtemperature"
       ],
-      "mv_float64_sha256": "895d125d730bca5198ad16ed0e235b80ddb42636bda9d37f1a32469bf9e45b67"
+      "mv_float64_sha256": "895d125d730bca5198ad16ed0e235b80ddb42636bda9d37f1a32469bf9e45b67",
+      "source": {
+        "repository": "autogluon/fev_datasets",
+        "revision": "f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8",
+        "path": "proenfo_gfc17/train-00000-of-00001.parquet",
+        "source_bytes": 1359910,
+        "source_sha256": "115f667e0b210e680854bd5dc66916778ad84178244129bedb695a6e18817c9f",
+        "record_id": "NH",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+          "https://doi.org/10.48550/arXiv.2307.07191",
+          "https://github.com/Leo-VK/EnFoAV"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/proenfo_gfc17/train-00000-of-00001.parquet",
+        "collection_license": "other (per-source terms)"
+      },
+      "license": "Unspecified for original data",
+      "license_url": "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+      "license_scope": "The collection card does not establish individual redistribution terms. See the named source and obtain permission where needed.",
+      "channels": [
+        "target",
+        "airtemperature"
+      ],
+      "splits": {
+        "train": [
+          0,
+          12280
+        ],
+        "fit": [
+          0,
+          11768
+        ],
+        "validation": [
+          12280,
+          14035
+        ],
+        "test": [
+          14035,
+          17544
+        ]
+      },
+      "description": "Regional utility load demand series"
     },
     {
       "dataset_id": "fev_ercot_1h",
@@ -243,7 +364,47 @@
       "channel_index": 0,
       "float64_sha256": "ce69cbb8e329fbe6387b3a77666230166c008f9cb3465457a7eb8488f88223b8",
       "citation": "Shchur et al., arXiv:2509.26468 (fev-bench)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "autogluon/fev_datasets",
+        "revision": "f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8",
+        "path": "ercot/1H/train-00000-of-00001.parquet",
+        "source_bytes": 13195052,
+        "source_sha256": "40d2f8dd8742ea9e8afeda65eb542bdc2109d5f2b29d8ce8777635a0f4baa0fc",
+        "record_id": "COAST",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+          "https://github.com/ourownstory/neuralprophet-data/tree/main/datasets_raw/energy"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/ercot/1H/train-00000-of-00001.parquet",
+        "collection_license": "other (per-source terms)"
+      },
+      "license": "Unspecified for original data",
+      "license_url": "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+      "license_scope": "The collection card does not establish individual redistribution terms. See the named source and obtain permission where needed.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          108410
+        ],
+        "fit": [
+          0,
+          107898
+        ],
+        "validation": [
+          108410,
+          123897
+        ],
+        "test": [
+          123897,
+          154872
+        ]
+      },
+      "description": "Texas transmission grid electricity load"
     },
     {
       "dataset_id": "monash_australian_electricity_demand",
@@ -319,7 +480,49 @@
       "channel_index": 0,
       "float64_sha256": "b33b6157a05aecdee59003f2138deac2f1a37abbffd519de48d481d6a752f5aa",
       "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "Monash-University/monash_tsf",
+        "revision": "58aafbe2712ff481c014f562e42723f2820fd5d4",
+        "path": "data/australian_electricity_demand_dataset.zip",
+        "source_bytes": 5770526,
+        "source_sha256": "b1439c28a631766bd05ee327f1f430a887b9f53b38a8cd5c0769ded1fd4aaf5a",
+        "record_id": "T4",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/Monash-University/monash_tsf/blob/58aafbe2712ff481c014f562e42723f2820fd5d4/README.md",
+          "https://openreview.net/forum?id=wEc1mgAjU-",
+          "https://zenodo.org/record/4659727"
+        ],
+        "zip_member": "australian_electricity_demand_dataset.tsf",
+        "download_url": "https://huggingface.co/datasets/Monash-University/monash_tsf/resolve/58aafbe2712ff481c014f562e42723f2820fd5d4/data/australian_electricity_demand_dataset.zip",
+        "collection_license": "CC-BY-4.0"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://zenodo.org/record/4659727",
+      "license_scope": "Named Monash dataset deposit.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          161548
+        ],
+        "fit": [
+          0,
+          161036
+        ],
+        "validation": [
+          161548,
+          184627
+        ],
+        "test": [
+          184627,
+          230784
+        ]
+      },
+      "description": "State-level half-hourly electricity demand"
     },
     {
       "dataset_id": "fev_kdd_cup_2022_30t",
@@ -397,7 +600,58 @@
         "Pab3",
         "Prtv"
       ],
-      "mv_float64_sha256": "a39d3033b3c83cc6a9123d010eb39a9367789ba7366856a8195d82b10a72d362"
+      "mv_float64_sha256": "a39d3033b3c83cc6a9123d010eb39a9367789ba7366856a8195d82b10a72d362",
+      "source": {
+        "repository": "autogluon/fev_datasets",
+        "revision": "f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8",
+        "path": "kdd_cup_2022/30T/train-00000-of-00001.parquet",
+        "source_bytes": 36019166,
+        "source_sha256": "3be8ed13393bb8e9c0226fde3bb630f110047a38abd48b53a6aedd3af4d5eb93",
+        "record_id": "58",
+        "target_name": "Patv",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+          "https://aistudio.baidu.com/competition/detail/152/0/task-definition",
+          "https://arxiv.org/abs/2208.04360",
+          "https://doi.org/10.6084/m9.figshare.24798654"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/kdd_cup_2022/30T/train-00000-of-00001.parquet",
+        "collection_license": "other (per-source terms)"
+      },
+      "license": "Unspecified for original data",
+      "license_url": "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+      "license_scope": "FEV specifies source-specific terms. The authors publish the 245-day SDWPF challenge CSV under CC-BY-4.0 at the linked deposit; the exact mapping of the FEV half-hourly transform to the licensed CSV has not been verified.",
+      "channels": [
+        "Patv",
+        "Wspd",
+        "Wdir",
+        "Etmp",
+        "Itmp",
+        "Ndir",
+        "Pab1",
+        "Pab2",
+        "Pab3",
+        "Prtv"
+      ],
+      "splits": {
+        "train": [
+          0,
+          8230
+        ],
+        "fit": [
+          0,
+          7718
+        ],
+        "validation": [
+          8230,
+          9406
+        ],
+        "test": [
+          9406,
+          11758
+        ]
+      },
+      "description": "Wind turbine active power generation"
     },
     {
       "dataset_id": "fev_solar_with_weather_1h",
@@ -487,7 +741,56 @@
         "clouds_all",
         "day_length"
       ],
-      "mv_float64_sha256": "d48051363ff260e46739e4d7fabf3d0006903151af6743f26238809c78884887"
+      "mv_float64_sha256": "d48051363ff260e46739e4d7fabf3d0006903151af6743f26238809c78884887",
+      "source": {
+        "repository": "autogluon/fev_datasets",
+        "revision": "f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8",
+        "path": "solar_with_weather/1H/train-00000-of-00001.parquet",
+        "source_bytes": 830505,
+        "source_sha256": "b869eca73035a6e480798210ad93ba114e172e039605101e192884778f1d8a77",
+        "record_id": "0",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+          "https://www.kaggle.com/datasets/samanemami/renewable-energy-and-weather-conditions"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/solar_with_weather/1H/train-00000-of-00001.parquet",
+        "collection_license": "other (per-source terms)"
+      },
+      "license": "Unspecified for original data",
+      "license_url": "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+      "license_scope": "The collection card does not establish individual redistribution terms. See the named source and obtain permission where needed.",
+      "channels": [
+        "target",
+        "global_horizontal_irradiance",
+        "temp",
+        "pressure",
+        "humidity",
+        "wind_speed",
+        "rain_1h",
+        "snow_1h",
+        "clouds_all",
+        "day_length"
+      ],
+      "splits": {
+        "train": [
+          0,
+          34753
+        ],
+        "fit": [
+          0,
+          34241
+        ],
+        "validation": [
+          34753,
+          39718
+        ],
+        "test": [
+          39718,
+          49648
+        ]
+      },
+      "description": "Photovoltaic power output with diurnal zeroing"
     },
     {
       "dataset_id": "australian_wind_farms_minutely",
@@ -563,7 +866,49 @@
       "channel_index": 0,
       "float64_sha256": "02236ce4b1ed90d282de8107af63ce8db23e1605c42e87195b3d9188690d1186",
       "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "Monash-University/monash_tsf",
+        "revision": "58aafbe2712ff481c014f562e42723f2820fd5d4",
+        "path": "data/wind_farms_minutely_dataset_with_missing_values.zip",
+        "source_bytes": 71383130,
+        "source_sha256": "4633a7255b6720347fc682003b5441e7bbd1a1097a4834cac0492852fb42e47a",
+        "record_id": "T172",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/Monash-University/monash_tsf/blob/58aafbe2712ff481c014f562e42723f2820fd5d4/README.md",
+          "https://openreview.net/forum?id=wEc1mgAjU-",
+          "https://zenodo.org/record/4654909"
+        ],
+        "zip_member": "wind_farms_minutely_dataset_with_missing_values.tsf",
+        "download_url": "https://huggingface.co/datasets/Monash-University/monash_tsf/resolve/58aafbe2712ff481c014f562e42723f2820fd5d4/data/wind_farms_minutely_dataset_with_missing_values.zip",
+        "collection_license": "CC-BY-4.0"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://zenodo.org/record/4654909",
+      "license_scope": "Named Monash dataset deposit.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          368928
+        ],
+        "fit": [
+          0,
+          368416
+        ],
+        "validation": [
+          368928,
+          421632
+        ],
+        "test": [
+          421632,
+          527040
+        ]
+      },
+      "description": "High-resolution wind farm generation stream"
     },
     {
       "dataset_id": "monash_solar_4_seconds",
@@ -639,7 +984,49 @@
       "channel_index": 0,
       "float64_sha256": "06a1d70e3d7191d33960cfc7334de46e264ed7124fb2a7f4c376dd135518c966",
       "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "Monash-University/monash_tsf",
+        "revision": "58aafbe2712ff481c014f562e42723f2820fd5d4",
+        "path": "data/solar_4_seconds_dataset.zip",
+        "source_bytes": 794502,
+        "source_sha256": "9aff580f3cce6b8864572117b2b1cbbf410cc46e9ec40a90201c14bd0296f4fd",
+        "record_id": "T1",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/Monash-University/monash_tsf/blob/58aafbe2712ff481c014f562e42723f2820fd5d4/README.md",
+          "https://openreview.net/forum?id=wEc1mgAjU-",
+          "https://zenodo.org/record/4656027"
+        ],
+        "zip_member": "solar_4_seconds_dataset.tsf",
+        "download_url": "https://huggingface.co/datasets/Monash-University/monash_tsf/resolve/58aafbe2712ff481c014f562e42723f2820fd5d4/data/solar_4_seconds_dataset.zip",
+        "collection_license": "CC-BY-4.0"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://zenodo.org/record/4656027",
+      "license_scope": "Named Monash dataset deposit.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          5178055
+        ],
+        "fit": [
+          0,
+          5177543
+        ],
+        "validation": [
+          5178055,
+          5917777
+        ],
+        "test": [
+          5917777,
+          7397222
+        ]
+      },
+      "description": "Ultra-long 4-second solar generation telemetry"
     },
     {
       "dataset_id": "jena_weather_hourly",
@@ -719,7 +1106,68 @@
         "target_19",
         "target_20"
       ],
-      "mv_float64_sha256": "5065ba8c9787aac81a30bf07468ea3f23070fb987b06b28a17c8219fb1627404"
+      "mv_float64_sha256": "5065ba8c9787aac81a30bf07468ea3f23070fb987b06b28a17c8219fb1627404",
+      "source": {
+        "repository": "Salesforce/GiftEval",
+        "revision": "30841734ac5cfddbd0c3bad6d09d2b6b32becbb0",
+        "path": "jena_weather/H/data-00000-of-00001.arrow",
+        "source_bytes": 739120,
+        "source_sha256": "e05536806d1e723c9481c7a37d3897ed9561f92cfc7fb4b26e32657c3627ded7",
+        "record_id": "item_0",
+        "target_name": "target_2",
+        "references": [
+          "https://huggingface.co/datasets/Salesforce/GiftEval/blob/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/README.md",
+          "https://huggingface.co/datasets/Salesforce/GiftEval/tree/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/jena_weather/H",
+          "https://www.bgc-jena.mpg.de/wetter/"
+        ],
+        "download_url": "https://huggingface.co/datasets/Salesforce/GiftEval/resolve/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/jena_weather/H/data-00000-of-00001.arrow",
+        "collection_license": "Apache-2.0 (collection)"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://www.bgc-jena.mpg.de/wetter/weather_data.html",
+      "license_scope": "MPI Jena weather observations.",
+      "channels": [
+        "target_2",
+        "target_0",
+        "target_1",
+        "target_3",
+        "target_4",
+        "target_5",
+        "target_6",
+        "target_7",
+        "target_8",
+        "target_9",
+        "target_10",
+        "target_11",
+        "target_12",
+        "target_13",
+        "target_14",
+        "target_15",
+        "target_16",
+        "target_17",
+        "target_18",
+        "target_19",
+        "target_20"
+      ],
+      "splits": {
+        "train": [
+          0,
+          6148
+        ],
+        "fit": [
+          0,
+          5636
+        ],
+        "validation": [
+          6148,
+          7027
+        ],
+        "test": [
+          7027,
+          8784
+        ]
+      },
+      "description": "Max Planck meteorological station recordings"
     },
     {
       "dataset_id": "monash_kdd_cup_2018",
@@ -780,7 +1228,49 @@
       "channel_index": 0,
       "float64_sha256": "56287149e22f688f8bb1392c8ac7a256a219d2f7228f417cf04132c94e7d0792",
       "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "autogluon/chronos_datasets",
+        "revision": "eeecad0b82a8c237e212ce6f8d1abecb513e2cec",
+        "path": "monash_kdd_cup_2018/train-00000-of-00001.parquet",
+        "source_bytes": 8780105,
+        "source_sha256": "1dab9ce582d1fbb0a99dcc5e8f44104871a95484ff4dae605f705a5abfd78a8c",
+        "record_id": "T000190",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/chronos_datasets/blob/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/README.md",
+          "https://www.kdd.org/kdd2018/kdd-cup",
+          "https://zenodo.org/record/4656719",
+          "https://zenodo.org/records/4656719"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/chronos_datasets/resolve/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/monash_kdd_cup_2018/train-00000-of-00001.parquet",
+        "collection_license": "other (see per-configuration terms)"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://zenodo.org/record/4656719",
+      "license_scope": "Named Monash dataset deposit.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          7628
+        ],
+        "fit": [
+          0,
+          7116
+        ],
+        "validation": [
+          7628,
+          8718
+        ],
+        "test": [
+          8718,
+          10898
+        ]
+      },
+      "description": "Urban air quality monitoring with scarce clean history"
     },
     {
       "dataset_id": "monash_oikolab_weather",
@@ -856,7 +1346,49 @@
       "channel_index": 0,
       "float64_sha256": "8b5e14f806e3ae1159d55d4ac2f15c93f2108d59012c7d62e85832e8e9da491e",
       "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "Monash-University/monash_tsf",
+        "revision": "58aafbe2712ff481c014f562e42723f2820fd5d4",
+        "path": "data/oikolab_weather_dataset.zip",
+        "source_bytes": 1326101,
+        "source_sha256": "6f0d2dce3a5aa17c26627ea6107cbf4e5b10050f8a1648d6d03306cd0777f735",
+        "record_id": "T5",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/Monash-University/monash_tsf/blob/58aafbe2712ff481c014f562e42723f2820fd5d4/README.md",
+          "https://openreview.net/forum?id=wEc1mgAjU-",
+          "https://zenodo.org/record/5184708"
+        ],
+        "zip_member": "oikolab_weather_dataset.tsf",
+        "download_url": "https://huggingface.co/datasets/Monash-University/monash_tsf/resolve/58aafbe2712ff481c014f562e42723f2820fd5d4/data/oikolab_weather_dataset.zip",
+        "collection_license": "CC-BY-4.0"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://zenodo.org/record/5184708",
+      "license_scope": "Named Monash dataset deposit.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          70039
+        ],
+        "fit": [
+          0,
+          69527
+        ],
+        "validation": [
+          70039,
+          80045
+        ],
+        "test": [
+          80045,
+          100057
+        ]
+      },
+      "description": "Long-horizon hourly climate reanalysis series"
     },
     {
       "dataset_id": "seattle_loop_hourly",
@@ -911,7 +1443,49 @@
       "channel_index": 0,
       "float64_sha256": "c63126d822f9c83ad03721633c0ad7a652b13e1001758ed6a6b41dfb006bb35a",
       "citation": "Cui et al., IEEE TITS 2020",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "Salesforce/GiftEval",
+        "revision": "30841734ac5cfddbd0c3bad6d09d2b6b32becbb0",
+        "path": "LOOP_SEATTLE/H/data-00000-of-00001.arrow",
+        "source_bytes": 11326584,
+        "source_sha256": "d1a309c06fdc72accb27d6611e0cb7a05b6c05aebf416c3ecdcef7850195f93e",
+        "record_id": "119",
+        "target_name": "target_0",
+        "references": [
+          "https://huggingface.co/datasets/Salesforce/GiftEval/blob/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/README.md",
+          "https://huggingface.co/datasets/Salesforce/GiftEval/tree/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/LOOP_SEATTLE/H",
+          "https://zenodo.org/records/3258904",
+          "https://github.com/zhiyongc/Seattle-Loop-Data"
+        ],
+        "download_url": "https://huggingface.co/datasets/Salesforce/GiftEval/resolve/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/LOOP_SEATTLE/H/data-00000-of-00001.arrow",
+        "collection_license": "Apache-2.0 (collection)"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://doi.org/10.5281/zenodo.3258904",
+      "license_scope": "Cui et al., Freeway Inductive Loop Detector Dataset for Network-wide Traffic Speed Prediction. The GIFT panel is hourly.",
+      "channels": [
+        "target_0"
+      ],
+      "splits": {
+        "train": [
+          0,
+          6132
+        ],
+        "fit": [
+          0,
+          5620
+        ],
+        "validation": [
+          6132,
+          7008
+        ],
+        "test": [
+          7008,
+          8760
+        ]
+      },
+      "description": "Highway inductive-loop traffic speed sensor"
     },
     {
       "dataset_id": "monash_pedestrian_counts",
@@ -987,7 +1561,48 @@
       "channel_index": 0,
       "float64_sha256": "6a4390cfcbbd6bdfdbbbeb427a60db6e844fec7d1c4f7d7ee75304c0b86dcb15",
       "citation": "Godahewa et al., NeurIPS D&B 2021 (Monash Archive)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "autogluon/chronos_datasets",
+        "revision": "eeecad0b82a8c237e212ce6f8d1abecb513e2cec",
+        "path": "monash_pedestrian_counts/train-00000-of-00001.parquet",
+        "source_bytes": 12377357,
+        "source_sha256": "6bdda69390f539cd77a2b6c4833c577b2678b85ae1c9bb98fd43203b86ebd8e1",
+        "record_id": "T000031",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/chronos_datasets/blob/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/README.md",
+          "https://data.melbourne.vic.gov.au/Transport/Pedestrian-Counting-System-2009-to-Present-counts-/b2ak-trbp",
+          "https://zenodo.org/records/4656626"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/chronos_datasets/resolve/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/monash_pedestrian_counts/train-00000-of-00001.parquet",
+        "collection_license": "other (see per-configuration terms)"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://zenodo.org/records/4656626",
+      "license_scope": "Named Monash dataset deposit.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          18510
+        ],
+        "fit": [
+          0,
+          17998
+        ],
+        "validation": [
+          18510,
+          21154
+        ],
+        "test": [
+          21154,
+          26443
+        ]
+      },
+      "description": "Automated urban pedestrian counting sensors"
     },
     {
       "dataset_id": "fev_proenfo_cockatoo",
@@ -1067,7 +1682,54 @@
         "winddirection",
         "windspeed"
       ],
-      "mv_float64_sha256": "200e107268c353f3fac66abcc1d3b35d3d38cc0812ae09c40384ab9c4c1af760"
+      "mv_float64_sha256": "200e107268c353f3fac66abcc1d3b35d3d38cc0812ae09c40384ab9c4c1af760",
+      "source": {
+        "repository": "autogluon/fev_datasets",
+        "revision": "f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8",
+        "path": "proenfo_cockatoo/train-00000-of-00001.parquet",
+        "source_bytes": 355601,
+        "source_sha256": "9ba801583211e8743ac40448fef3ad19c9775d343616f57a1dcabe8d4261723b",
+        "record_id": "Cockatoo_office_Laila",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+          "https://doi.org/10.48550/arXiv.2307.07191",
+          "https://github.com/Leo-VK/EnFoAV",
+          "https://github.com/buds-lab/building-data-genome-project-2/blob/master/LICENSE"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/fev_datasets/resolve/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/proenfo_cockatoo/train-00000-of-00001.parquet",
+        "collection_license": "other (per-source terms)"
+      },
+      "license": "Unspecified for original data",
+      "license_url": "https://huggingface.co/datasets/autogluon/fev_datasets/blob/f71c0fff4cf81283a2c43e7f3a73aa4f9826aef8/README.md",
+      "license_scope": "The original Building Data Genome 2 release specifies attribution and share-alike terms. Check their coverage of the complete ProEnFo load/weather transformation before redistributing the FEV record.",
+      "channels": [
+        "target",
+        "airtemperature",
+        "dewtemperature",
+        "sealvlpressure",
+        "winddirection",
+        "windspeed"
+      ],
+      "splits": {
+        "train": [
+          0,
+          12280
+        ],
+        "fit": [
+          0,
+          11768
+        ],
+        "validation": [
+          12280,
+          14035
+        ],
+        "test": [
+          14035,
+          17544
+        ]
+      },
+      "description": "Commercial building sub-metered electricity use"
     },
     {
       "dataset_id": "time_current_velocity_h",
@@ -1117,7 +1779,53 @@
         "PRES_REL",
         "ABSIC1"
       ],
-      "mv_float64_sha256": "4d6874af0bd2f1d79e016a93a5c3412371d605b8a1a256d04bd28748f643b3b8"
+      "mv_float64_sha256": "4d6874af0bd2f1d79e016a93a5c3412371d605b8a1a256d04bd28748f643b3b8",
+      "source": {
+        "repository": "Real-TSF/TIME",
+        "revision": "83e3d0b3be28d11c7182bffcc1892d19b36c4da1",
+        "path": "current_velocity/H/data-00000-of-00001.arrow",
+        "source_bytes": 1769920,
+        "source_sha256": "562f3680c5cf9d7f9bcd45ed3065a04034bd2def50be94a4f70a89320e48246d",
+        "record_id": "NRS_NRSYON_Sentinel-or-Monitor-Workhorse-ADCP-28_220616To230124",
+        "target_name": "WCUR",
+        "references": [
+          "https://huggingface.co/datasets/Real-TSF/TIME/blob/83e3d0b3be28d11c7182bffcc1892d19b36c4da1/README.md",
+          "https://arxiv.org/abs/2602.12147",
+          "https://arxiv.org/html/2602.12147v3"
+        ],
+        "download_url": "https://huggingface.co/datasets/Real-TSF/TIME/resolve/83e3d0b3be28d11c7182bffcc1892d19b36c4da1/current_velocity/H/data-00000-of-00001.arrow",
+        "collection_license": "CC-BY-NC-4.0"
+      },
+      "license": "CC-BY-NC-4.0",
+      "license_url": "https://huggingface.co/datasets/Real-TSF/TIME/blob/83e3d0b3be28d11c7182bffcc1892d19b36c4da1/README.md",
+      "license_scope": "TIME distribution; use is subject to its noncommercial restriction and any original source conditions.",
+      "channels": [
+        "WCUR",
+        "UCUR",
+        "VCUR",
+        "TEMP",
+        "PRES_REL",
+        "ABSIC1"
+      ],
+      "splits": {
+        "train": [
+          0,
+          3728
+        ],
+        "fit": [
+          0,
+          3216
+        ],
+        "validation": [
+          3728,
+          4261
+        ],
+        "test": [
+          4261,
+          5327
+        ]
+      },
+      "description": "Subsurface mooring ocean current velocity"
     },
     {
       "dataset_id": "time_coastal_t_s_h",
@@ -1171,7 +1879,50 @@
         "PSAL",
         "PRES_REL"
       ],
-      "mv_float64_sha256": "8b51be50d2517dfff86cba7cac49b798236a8f7ae2593423be0eaeca24a89a2d"
+      "mv_float64_sha256": "8b51be50d2517dfff86cba7cac49b798236a8f7ae2593423be0eaeca24a89a2d",
+      "source": {
+        "repository": "Real-TSF/TIME",
+        "revision": "83e3d0b3be28d11c7182bffcc1892d19b36c4da1",
+        "path": "Coastal_T_S/H/data-00000-of-00001.arrow",
+        "source_bytes": 1583752,
+        "source_sha256": "df0a730e3a5bbeede7fe4093ce90d8f7b9ce89b4cbd9d322da8d5c6494420456",
+        "record_id": "GBRLSL",
+        "target_name": "TEMP",
+        "references": [
+          "https://huggingface.co/datasets/Real-TSF/TIME/blob/83e3d0b3be28d11c7182bffcc1892d19b36c4da1/README.md",
+          "https://arxiv.org/abs/2602.12147",
+          "https://arxiv.org/html/2602.12147v3"
+        ],
+        "download_url": "https://huggingface.co/datasets/Real-TSF/TIME/resolve/83e3d0b3be28d11c7182bffcc1892d19b36c4da1/Coastal_T_S/H/data-00000-of-00001.arrow",
+        "collection_license": "CC-BY-NC-4.0"
+      },
+      "license": "CC-BY-NC-4.0",
+      "license_url": "https://huggingface.co/datasets/Real-TSF/TIME/blob/83e3d0b3be28d11c7182bffcc1892d19b36c4da1/README.md",
+      "license_scope": "TIME distribution; use is subject to its noncommercial restriction and any original source conditions.",
+      "channels": [
+        "TEMP",
+        "PSAL",
+        "PRES_REL"
+      ],
+      "splits": {
+        "train": [
+          0,
+          4671
+        ],
+        "fit": [
+          0,
+          4159
+        ],
+        "validation": [
+          4671,
+          5338
+        ],
+        "test": [
+          5338,
+          6673
+        ]
+      },
+      "description": "Coastal mooring temperature-salinity telemetry"
     },
     {
       "dataset_id": "exchange_rate",
@@ -1221,7 +1972,48 @@
       "channel_index": 0,
       "float64_sha256": "6059271920b66b23e5b7cd963d2107748639b0d6f0827c7fd6b30a604dd95f16",
       "citation": "Lai et al., SIGIR 2018",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "autogluon/chronos_datasets",
+        "revision": "eeecad0b82a8c237e212ce6f8d1abecb513e2cec",
+        "path": "exchange_rate/train-00000-of-00001.parquet",
+        "source_bytes": 401501,
+        "source_sha256": "c214a83fe8d21ef6aea8a230d9131601e5a0a0157b1b0c713470974f1e565edc",
+        "record_id": "currency_7",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/chronos_datasets/blob/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/README.md",
+          "https://github.com/laiguokun/multivariate-time-series-data/tree/master/exchange_rate",
+          "https://huggingface.co/datasets/autogluon/chronos_datasets/tree/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/exchange_rate"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/chronos_datasets/resolve/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/exchange_rate/train-00000-of-00001.parquet",
+        "collection_license": "other (see per-configuration terms)"
+      },
+      "license": "MIT",
+      "license_url": "https://github.com/laiguokun/multivariate-time-series-data",
+      "license_scope": "Named upstream repository and Chronos configuration; separate rights in the underlying rates are unspecified.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          5311
+        ],
+        "fit": [
+          0,
+          4799
+        ],
+        "validation": [
+          5311,
+          6070
+        ],
+        "test": [
+          6070,
+          7588
+        ]
+      },
+      "description": "Daily foreign currency exchange rate series"
     },
     {
       "dataset_id": "m4_daily",
@@ -1274,7 +2066,49 @@
       "channel_index": 0,
       "float64_sha256": "82d87735d0c959145aa2af9f069ccd27ae761fa87460dead2f74ea95e41ef56b",
       "citation": "Makridakis et al., Int. J. Forecasting 2020 (M4)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "autogluon/chronos_datasets",
+        "revision": "eeecad0b82a8c237e212ce6f8d1abecb513e2cec",
+        "path": "m4_daily/train-00000-of-00001.parquet",
+        "source_bytes": 65546675,
+        "source_sha256": "871f418ed99e8cc8433cc03f4a3e8e2c2387b31fa4fee8b36f6d062df38fb87b",
+        "record_id": "T002046",
+        "target_name": "target",
+        "references": [
+          "https://huggingface.co/datasets/autogluon/chronos_datasets/blob/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/README.md",
+          "https://github.com/Mcompetitions/M4-methods",
+          "https://doi.org/10.5281/zenodo.3892689",
+          "https://zenodo.org/api/records/3892689/files/m4_daily_dataset.ts/content"
+        ],
+        "download_url": "https://huggingface.co/datasets/autogluon/chronos_datasets/resolve/eeecad0b82a8c237e212ce6f8d1abecb513e2cec/m4_daily/train-00000-of-00001.parquet",
+        "collection_license": "other (see per-configuration terms)"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://doi.org/10.5281/zenodo.3892689",
+      "license_scope": "Named Monash M4 Daily deposit. Series T2047 in m4_daily_dataset.ts matches the entire archived float64 target by SHA-256; the Chronos mirror does not specify its own data license.",
+      "channels": [
+        "target"
+      ],
+      "splits": {
+        "train": [
+          0,
+          5973
+        ],
+        "fit": [
+          0,
+          5461
+        ],
+        "validation": [
+          5973,
+          6826
+        ],
+        "test": [
+          6826,
+          8533
+        ]
+      },
+      "description": "Non-stationary daily economic indicator series"
     },
     {
       "dataset_id": "gift_bizitobs_application",
@@ -1367,7 +2201,81 @@
         "past_feat_dynamic_real_33",
         "past_feat_dynamic_real_34"
       ],
-      "mv_float64_sha256": "764f55e5c81e9f3d923704d34e3b46cba0953edf62b54f30e4ee0ca3cb01831a"
+      "mv_float64_sha256": "764f55e5c81e9f3d923704d34e3b46cba0953edf62b54f30e4ee0ca3cb01831a",
+      "source": {
+        "repository": "Salesforce/GiftEval",
+        "revision": "30841734ac5cfddbd0c3bad6d09d2b6b32becbb0",
+        "path": "bizitobs_application/data-00000-of-00001.arrow",
+        "source_bytes": 1309208,
+        "source_sha256": "25da2b297f985e7b05351e78916b0094920414deecb48046aa8aa1434ef384f6",
+        "record_id": "Robot-Shop",
+        "target_name": "target_0",
+        "references": [
+          "https://huggingface.co/datasets/Salesforce/GiftEval/blob/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/README.md",
+          "https://arxiv.org/abs/2410.10393",
+          "https://github.com/BizITObs/BizITObservabilityData/tree/fec39821ee492aa4874e562d03695ce2e64a39a1/Complete/Time%20Series/RobotShop"
+        ],
+        "download_url": "https://huggingface.co/datasets/Salesforce/GiftEval/resolve/30841734ac5cfddbd0c3bad6d09d2b6b32becbb0/bizitobs_application/data-00000-of-00001.arrow",
+        "collection_license": "Apache-2.0 (collection)"
+      },
+      "license": "CDLA-Sharing-1.0",
+      "license_url": "https://github.com/BizITObs/BizITObservabilityData/blob/fec39821ee492aa4874e562d03695ce2e64a39a1/LICENSE",
+      "license_scope": "Original BizITObs RobotShop Application data; sharing the processed measurements is subject to the upstream agreement.",
+      "channels": [
+        "target_0",
+        "target_1",
+        "past_feat_dynamic_real_0",
+        "past_feat_dynamic_real_1",
+        "past_feat_dynamic_real_2",
+        "past_feat_dynamic_real_3",
+        "past_feat_dynamic_real_4",
+        "past_feat_dynamic_real_5",
+        "past_feat_dynamic_real_6",
+        "past_feat_dynamic_real_7",
+        "past_feat_dynamic_real_8",
+        "past_feat_dynamic_real_9",
+        "past_feat_dynamic_real_10",
+        "past_feat_dynamic_real_11",
+        "past_feat_dynamic_real_12",
+        "past_feat_dynamic_real_13",
+        "past_feat_dynamic_real_14",
+        "past_feat_dynamic_real_15",
+        "past_feat_dynamic_real_16",
+        "past_feat_dynamic_real_17",
+        "past_feat_dynamic_real_18",
+        "past_feat_dynamic_real_19",
+        "past_feat_dynamic_real_20",
+        "past_feat_dynamic_real_21",
+        "past_feat_dynamic_real_22",
+        "past_feat_dynamic_real_24",
+        "past_feat_dynamic_real_25",
+        "past_feat_dynamic_real_26",
+        "past_feat_dynamic_real_27",
+        "past_feat_dynamic_real_28",
+        "past_feat_dynamic_real_30",
+        "past_feat_dynamic_real_31",
+        "past_feat_dynamic_real_33",
+        "past_feat_dynamic_real_34"
+      ],
+      "splits": {
+        "train": [
+          0,
+          6183
+        ],
+        "fit": [
+          0,
+          5671
+        ],
+        "validation": [
+          6183,
+          7067
+        ],
+        "test": [
+          7067,
+          8834
+        ]
+      },
+      "description": "Spiky 10-second enterprise application metric"
     },
     {
       "dataset_id": "mcc5_thu_motor",
@@ -1454,7 +2362,55 @@
         "motor_current_B",
         "motor_current_C"
       ],
-      "mv_float64_sha256": "41897ede6a7983196622bb4e12b1ecf783d0e9ee8227d3906d56222473a1a472"
+      "mv_float64_sha256": "41897ede6a7983196622bb4e12b1ecf783d0e9ee8227d3906d56222473a1a472",
+      "source": {
+        "repository": "Samlzy/MCC5-THU-Motor",
+        "revision": "897bc5d2504980418249f98e733bfd7f61056186",
+        "path": "MCC5-THU Motor_torque_circulation.zip",
+        "source_bytes": 6513549892,
+        "source_sha256": "cf5007378e4a28e6d7cc100bf56f144166cadb6a2607fbf38614bbfd0b8af0fb",
+        "record_id": "MCC5-THU Motor_torque_circulation.zip/MCC5-THU Motor_torque_circulation/broken_bar_torque_circulation_40Nm_3000rpm_250703084659d.csv",
+        "target_name": "torque",
+        "references": [
+          "https://huggingface.co/datasets/Samlzy/MCC5-THU-Motor/blob/897bc5d2504980418249f98e733bfd7f61056186/README.md",
+          "https://arxiv.org/abs/2601.02278",
+          "https://data.mendeley.com/datasets/6s3dggj9mw/1"
+        ],
+        "zip_member": "MCC5-THU Motor_torque_circulation/broken_bar_torque_circulation_40Nm_3000rpm_250703084659d.csv",
+        "download_url": "https://huggingface.co/datasets/Samlzy/MCC5-THU-Motor/resolve/897bc5d2504980418249f98e733bfd7f61056186/MCC5-THU%20Motor_torque_circulation.zip",
+        "collection_license": "MIT (collection)"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://data.mendeley.com/datasets/6s3dggj9mw/1",
+      "license_scope": "Original data record, which links this exact Hugging Face file.",
+      "channels": [
+        "torque",
+        "motor_vibration_X",
+        "motor_vibration_Y",
+        "motor_vibration_Z",
+        "motor_current_A",
+        "motor_current_B",
+        "motor_current_C"
+      ],
+      "splits": {
+        "train": [
+          0,
+          806400
+        ],
+        "fit": [
+          0,
+          805888
+        ],
+        "validation": [
+          806400,
+          921600
+        ],
+        "test": [
+          921600,
+          1152000
+        ]
+      },
+      "description": "Induction motor torque with vibration and current measurements"
     },
     {
       "dataset_id": "lotsa_beijing_air_quality",
@@ -1530,7 +2486,47 @@
       "channel_index": 4,
       "float64_sha256": "426fd36863c8d44765a860819e5a87ec40201ca9fffd99fb1dd39fd81dcbff7b",
       "citation": "Woo et al., ICML 2024 (LOTSA)",
-      "in_multivariate_10": false
+      "in_multivariate_10": false,
+      "source": {
+        "repository": "Salesforce/lotsa_data",
+        "revision": "8191fd29eb5cf906ec55effca44d8059888b615d",
+        "path": "beijing_air_quality/data-00000-of-00001.arrow",
+        "source_bytes": 18516128,
+        "source_sha256": "3e2ccf8d3fe08d0dd12e6c24a83531cbc9cdda1d11edc9c15087b5022ea2266f",
+        "record_id": "PRSA_Data_Changping_20130301-20170228",
+        "target_name": "target_4",
+        "references": [
+          "https://huggingface.co/datasets/Salesforce/lotsa_data/blob/8191fd29eb5cf906ec55effca44d8059888b615d/README.md",
+          "https://arxiv.org/abs/2402.02592"
+        ],
+        "download_url": "https://huggingface.co/datasets/Salesforce/lotsa_data/resolve/8191fd29eb5cf906ec55effca44d8059888b615d/beijing_air_quality/data-00000-of-00001.arrow",
+        "collection_license": "Apache-2.0 (collection)"
+      },
+      "license": "CC-BY-4.0",
+      "license_url": "https://archive.ics.uci.edu/dataset/501/beijing+multi+site+air+quality+data",
+      "license_scope": "Original UCI Beijing Multi-Site Air Quality data.",
+      "channels": [
+        "target_4"
+      ],
+      "splits": {
+        "train": [
+          0,
+          24544
+        ],
+        "fit": [
+          0,
+          24032
+        ],
+        "validation": [
+          24544,
+          28051
+        ],
+        "test": [
+          28051,
+          35064
+        ]
+      },
+      "description": "Beijing multi-site air quality measurements at Changping station"
     }
   ]
 }

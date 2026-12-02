@@ -1,0 +1,52 @@
+{
+  "package": "orthobridge",
+  "extras": [
+    "baselines"
+  ],
+  "quickstart": [
+    "examples/quickstart.py"
+  ],
+  "data_check": [
+    "scripts/prepare_data.py",
+    "--verify"
+  ],
+  "registry_check": [
+    "scripts/check_paper_install.py"
+  ],
+  "smoke": [
+    "scripts/run_imputation_benchmark.py",
+    "--datasets",
+    "exchange_rate",
+    "--methods",
+    "ortho_calibrated,linear,kdtree_knn",
+    "--modes",
+    "block",
+    "--rates",
+    "0.1",
+    "--seeds",
+    "42",
+    "--max-origins",
+    "1",
+    "--output-dir",
+    "outputs/cpu_smoke"
+  ],
+  "outputs": [
+    "outputs/cpu_smoke/summary_metrics.csv"
+  ],
+  "table_checks": [
+    {
+      "path": "outputs/cpu_smoke/summary_metrics.csv",
+      "method_column": "method",
+      "methods": [
+        "ortho_calibrated",
+        "linear",
+        "kdtree_knn"
+      ],
+      "metric_columns": [
+        "overall_nmae",
+        "overall_nmse",
+        "rank"
+      ]
+    }
+  ]
+}

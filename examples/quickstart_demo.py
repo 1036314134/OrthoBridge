@@ -11,12 +11,8 @@ Runs two quick checks:
 from __future__ import annotations
 
 from pathlib import Path
-import sys
 
 import numpy as np
-
-# Allow running directly from a source checkout without installing the package first.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from orthobridge import (
     OrthoBridgeIndex,
@@ -77,7 +73,7 @@ def run_synthetic_verification() -> None:
 def run_real_benchmark_sample() -> None:
     """Impute a real 512-step ERCOT test window under 30% block and tail missingness."""
     print("\n=== 2. Real Benchmark Window (ERCOT Power-Grid Load, L=512) ===")
-    prep = load_benchmark_series("ERCOT")
+    prep = load_benchmark_series("ERCOT", Path(__file__).resolve().parents[1] / "data")
     index = OrthoBridgeIndex(prep.bank, period=prep.period)
     origin = prep.test_origins[0]
 

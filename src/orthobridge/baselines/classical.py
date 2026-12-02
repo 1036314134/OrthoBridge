@@ -114,6 +114,8 @@ class HankelSoftImpute:
             estimate = updated
             if rel_change <= self.tol:
                 break
+        else:
+            raise RuntimeError(f"Hankel-SoftImpute did not converge within {self.max_iter} iterations")
 
         # Reconstruct the 1D series by averaging all anti-diagonal occurrences of each timestamp.
         length = sum(estimate.shape) - 1

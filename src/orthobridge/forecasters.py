@@ -6,27 +6,50 @@ and returns float64 median point forecasts of shape ``[batch, horizon]``.
 
 from __future__ import annotations
 
+import hashlib
+from importlib.metadata import distribution
+import json
+import os
 from pathlib import Path
 
 import numpy as np
 
-DEFAULT_MODEL_IDS = {
-    "chronos2": "amazon/chronos-2",
-    "timesfm3": "google/timesfm-3.0-pytorch",
-    "moirai2_small": "Salesforce/moirai-2.0-R-small",
-}
+def _load_model_specs() -> dict:
+    here = Path(__file__).resolve()
+    shared = Path("share/orthobridge/configs/paper_models.json")
+    if here.parents[1].name == "src":
+        path = here.parents[2] / "configs/paper_models.json"
+    elif (here.parents[1] / shared).is_file():  # pip --target relocates data beside the package.
+        path = here.parents[1] / shared
+    else:
+        dist = distribution("orthobridge")
+        path = next((dist.locate_file(f) for f in dist.files or () if f.parts[-4:] == shared.parts), None)
+    if path is not None and path.is_file():
+        return json.loads(path.read_text(encoding="utf-8"))["models"]
+    raise FileNotFoundError("Reinstall OrthoBridge with its paper_models.json manifest")
 
-# Pinned Hugging Face commits used to reproduce Section 6.4 in the paper.
-DEFAULT_MODEL_REVISIONS = {
-    "chronos2": "29ec3766d36d6f73f0696f85560a422f50e8498c",
-    "timesfm3": "43046b85ec22d584a13f8098c2ed39c889e129c2",
-    "moirai2_small": "30f43ff08c8494f4943ae1521e9d4e94a0fbb389",
-}
+
+MODEL_SPECS = _load_model_specs()
+DEFAULT_MODEL_IDS = {key: row["repo_id"] for key, row in MODEL_SPECS.items()}
+DEFAULT_MODEL_REVISIONS = {key: row["revision"] for key, row in MODEL_SPECS.items()}
+
+
+def verify_forecaster_checkpoint(model_key: str, directory: str | Path) -> Path:
+    """Verify all inference files before using a local or downloaded checkpoint."""
+    root = Path(directory).expanduser().resolve(strict=True)
+    for name, expected in MODEL_SPECS[model_key]["files"].items():
+        sha = hashlib.sha256()
+        with (root / name).open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                sha.update(chunk)
+        if sha.hexdigest() != expected:
+            raise ValueError(f"SHA-256 mismatch for {model_key}: {root / name}")
+    return root
 
 
 def download_forecaster_checkpoint(
     model_key: str,
-    target_dir: str | Path,
+    target_dir: str | Path | None,
     *,
     revision: str | None = None,
 ) -> Path:
@@ -37,15 +60,15 @@ def download_forecaster_checkpoint(
         )
     from huggingface_hub import snapshot_download
 
-    dest = Path(target_dir).expanduser().resolve()
-    dest.mkdir(parents=True, exist_ok=True)
-    snapshot_download(
+    if revision is not None and revision != DEFAULT_MODEL_REVISIONS[model_key]:
+        raise ValueError(f"Revision differs from the paper checkpoint for {model_key}")
+    dest = snapshot_download(
         repo_id=DEFAULT_MODEL_IDS[model_key],
         revision=revision or DEFAULT_MODEL_REVISIONS[model_key],
-        local_dir=str(dest),
-        allow_patterns=["*.json", "*.safetensors", "*.yaml", "*.yml", "README.md", "LICENSE*"],
+        local_dir=str(Path(target_dir).expanduser().resolve()) if target_dir is not None else None,
+        allow_patterns=[*MODEL_SPECS[model_key]["files"], "README.md", "LICENSE*"],
     )
-    return dest
+    return verify_forecaster_checkpoint(model_key, dest)
 
 
 class FoundationForecaster:
@@ -66,9 +89,14 @@ class FoundationForecaster:
                 f"Unsupported forecaster {model_key!r}; choose from {tuple(DEFAULT_MODEL_IDS)}"
             )
         self.model_key = model_key
+        if model_id_or_path is None and os.environ.get("ORTHOBRIDGE_MODEL_ROOT"):
+            model_id_or_path = Path(os.environ["ORTHOBRIDGE_MODEL_ROOT"]) / model_key
         raw_target = str(model_id_or_path) if model_id_or_path else DEFAULT_MODEL_IDS[model_key]
         local_candidate = Path(raw_target).expanduser()
         self.is_local_dir = local_candidate.is_dir()
+        if not self.is_local_dir and (isinstance(model_id_or_path, Path) or local_candidate.is_absolute()
+                                      or raw_target.startswith((".", "~")) or "\\" in raw_target):
+            raise FileNotFoundError(f"Local checkpoint directory does not exist: {local_candidate}")
         self.model_id = str(local_candidate.resolve()) if self.is_local_dir else raw_target
         if self.is_local_dir:
             self.revision = None
@@ -82,6 +110,8 @@ class FoundationForecaster:
         self.device = device
         self.horizon = int(horizon)
         self.batch_size = int(batch_size)
+        if min(self.horizon, self.batch_size) < 1:
+            raise ValueError("Horizon and batch size must be positive")
         self._pipeline = None
         self._moirai_median_idx = 0
 
@@ -90,6 +120,13 @@ class FoundationForecaster:
         import torch
 
         torch.set_num_threads(1)
+
+        if self.is_local_dir:
+            verify_forecaster_checkpoint(self.model_key, self.model_id)
+        elif self.model_id == DEFAULT_MODEL_IDS[self.model_key]:
+            self.model_id = str(download_forecaster_checkpoint(
+                self.model_key, None, revision=self.revision))
+            self.is_local_dir = True
 
         if self.model_key == "chronos2":
             from chronos import BaseChronosPipeline
@@ -150,60 +187,76 @@ class FoundationForecaster:
         """Forecast ``[B, horizon]`` median trajectories from finite ``[B, 512]`` histories."""
         import torch
 
-        if self._pipeline is None:
-            self.load()
-
         arr = np.asarray(histories, dtype=np.float64)
         if arr.ndim == 1:
             arr = arr[None, :]
-        if not np.isfinite(arr).all():
+        if arr.ndim != 2 or arr.shape[1] != 512 or not np.isfinite(arr).all():
             raise ValueError("Forecaster inputs must be completely imputed finite histories")
+        if not len(arr):
+            return np.empty((0, self.horizon), dtype=np.float64)
+        if self._pipeline is None:
+            self.load()
 
         torch.manual_seed(int(seed))
         if self.device.startswith("cuda") and torch.cuda.is_available():
             torch.cuda.manual_seed_all(int(seed))
         outputs = []
 
+        start = 0
+        batch_size = self.batch_size
         with torch.inference_mode():
-            for start in range(0, len(arr), self.batch_size):
-                batch = arr[start:start + self.batch_size].astype(np.float32)
-
-                if self.model_key == "chronos2":
-                    # Chronos-2 expects shape [batch, num_variates, context_length].
-                    context = torch.as_tensor(batch[:, None, :], dtype=torch.float32)
-                    _, quantiles = self._pipeline.predict_quantiles(
-                        inputs=context,
-                        prediction_length=self.horizon,
-                        quantile_levels=[0.5],
-                    )
-                    median_pred = np.asarray(quantiles, dtype=np.float64).reshape(
-                        len(batch), self.horizon
-                    )
-                elif self.model_key == "timesfm3":
-                    forecasts = self._pipeline.predict_batch(
-                        contexts=list(batch),
-                        horizon=self.horizon,
-                    )
-                    median_pred = np.stack([output.forecast for output in forecasts]).astype(
-                        np.float64
-                    )
+            while start < len(arr):
+                batch = arr[start:start + batch_size].astype(np.float32)
+                try:
+                    median_pred = self._predict_batch(batch)
+                except torch.cuda.OutOfMemoryError:
+                    if not self.device.startswith("cuda") or len(batch) == 1:
+                        raise
+                    batch_size = max(1, len(batch) // 2)
                 else:
-                    # Moirai-2 expects [batch, context_length, target_dim] plus observation/pad masks.
-                    past = torch.as_tensor(batch[:, :, None], dtype=torch.float32, device=self.device)
-                    observed = torch.ones_like(past, dtype=torch.bool)
-                    is_pad = torch.zeros(
-                        (len(batch), batch.shape[1]), dtype=torch.bool, device=self.device
-                    )
-                    preds = self._pipeline(
-                        past_target=past,
-                        past_observed_target=observed,
-                        past_is_pad=is_pad,
-                    )
-                    samples = preds.detach().cpu().numpy()
-                    if samples.ndim == 4:
-                        samples = samples[..., 0]
-                    median_pred = samples[:, self._moirai_median_idx, :].astype(np.float64)
-
-                outputs.append(median_pred)
-
+                    if median_pred.shape != (len(batch), self.horizon) or not np.isfinite(median_pred).all():
+                        raise ValueError(f"{self.model_key} returned an invalid median forecast")
+                    outputs.append(median_pred.astype(np.float64, copy=False))
+                    start += len(batch)
+                    continue
+                # Release failed allocations after leaving the exception scope.
+                torch.cuda.empty_cache()
         return np.concatenate(outputs, axis=0)
+
+    def _predict_batch(self, batch: np.ndarray) -> np.ndarray:
+        import torch
+
+        if self.model_key == "chronos2":
+            # Chronos-2 expects shape [batch, num_variates, context_length].
+            context = torch.as_tensor(batch[:, None, :], dtype=torch.float32)
+            quantiles, _ = self._pipeline.predict_quantiles(
+                inputs=context,
+                prediction_length=self.horizon,
+                quantile_levels=[0.5],
+            )
+            median_pred = np.stack([q[0, :, 0].detach().cpu().numpy() for q in quantiles])
+        elif self.model_key == "timesfm3":
+            forecasts = self._pipeline.predict_batch(
+                contexts=list(batch),
+                horizon=self.horizon,
+            )
+            median_pred = np.stack([output.forecast for output in forecasts]).astype(
+                np.float64
+            )
+        else:
+            # Moirai-2 expects [batch, context_length, target_dim] plus observation/pad masks.
+            past = torch.as_tensor(batch[:, :, None], dtype=torch.float32, device=self.device)
+            observed = torch.ones_like(past, dtype=torch.bool)
+            is_pad = torch.zeros(
+                (len(batch), batch.shape[1]), dtype=torch.bool, device=self.device
+            )
+            preds = self._pipeline(
+                past_target=past,
+                past_observed_target=observed,
+                past_is_pad=is_pad,
+            )
+            samples = preds.detach().cpu().numpy()
+            if samples.ndim == 4:
+                samples = samples[..., 0]
+            median_pred = samples[:, self._moirai_median_idx, :].astype(np.float64)
+        return median_pred

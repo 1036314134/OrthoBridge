@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "models": {
+    "chronos2": {
+      "repo_id": "amazon/chronos-2",
+      "revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+      "download_url": "https://huggingface.co/amazon/chronos-2/tree/29ec3766d36d6f73f0696f85560a422f50e8498c",
+      "source_url": "https://github.com/amazon-science/chronos-forecasting",
+      "source_commit": "fd533389c300660f9d8e3a00fcb29e4ca1174745",
+      "source_license": "Apache-2.0",
+      "license": "Apache-2.0",
+      "package": "chronos-forecasting==2.2.2",
+      "reference_torch": "2.5.1",
+      "required_bytes": 477931539,
+      "files": {
+        "config.json": "ef1143bfdc9c0376d9a056eefca46cb4b1ec3d0ffacd541ff56feb40fb708031",
+        "model.safetensors": "ddcda3c7508bf2528087723e98a20707cc04b7f370ae275a9fd88078ddba4f42"
+      },
+      "memory": "Allow 8 GiB host RAM for a single model. For GPU execution, plan for 8 GiB VRAM; the batch size controls activation memory.",
+      "offline_arg": "--model-root",
+      "target": "orthobridge.forecasters:FoundationForecaster"
+    },
+    "timesfm3": {
+      "repo_id": "google/timesfm-3.0-pytorch",
+      "revision": "43046b85ec22d584a13f8098c2ed39c889e129c2",
+      "download_url": "https://huggingface.co/google/timesfm-3.0-pytorch/tree/43046b85ec22d584a13f8098c2ed39c889e129c2",
+      "source_url": "https://github.com/google-research/timesfm",
+      "source_commit": "8cb0628371af142e16b8c232cc9fbf667ffb12f9",
+      "source_license": "Apache-2.0",
+      "license": "TimesFM Non-Commercial License v1.0",
+      "package": "timesfm==3.0.2",
+      "reference_torch": "2.10.0",
+      "required_bytes": 1322900097,
+      "files": {
+        "config.json": "ff17bbc07b792c5a904cca265b8468579d736a4fe84981da25eb871b0a125bc6",
+        "model.safetensors": "a7592b0a8432baee54483254e5647856911ce69e09d09a9bb65904b2d98f17da"
+      },
+      "memory": "Allow 8 GiB host RAM for a single model. For GPU execution, plan for 8 GiB VRAM; the batch size controls activation memory.",
+      "offline_arg": "--model-root",
+      "target": "orthobridge.forecasters:FoundationForecaster"
+    },
+    "moirai2_small": {
+      "repo_id": "Salesforce/moirai-2.0-R-small",
+      "revision": "30f43ff08c8494f4943ae1521e9d4e94a0fbb389",
+      "download_url": "https://huggingface.co/Salesforce/moirai-2.0-R-small/tree/30f43ff08c8494f4943ae1521e9d4e94a0fbb389",
+      "source_url": "https://github.com/SalesforceAIResearch/uni2ts",
+      "source_commit": "cfd46d4510ed8896f263116f32928eede05b0a75",
+      "source_license": "Apache-2.0",
+      "license": "CC-BY-NC-4.0",
+      "package": "uni2ts==2.0.0",
+      "reference_torch": "2.10.0",
+      "required_bytes": 45558115,
+      "files": {
+        "config.json": "6b74b03c8ec199fabc352c0203465958142ca468183da68549652734836f853d",
+        "model.safetensors": "fb5652a3db8ea572606221b7cb1e77bb8962b168e4d4cc752cf31ceb04074669"
+      },
+      "memory": "Allow 8 GiB host RAM for a single model. For GPU execution, plan for 8 GiB VRAM; the batch size controls activation memory.",
+      "offline_arg": "--model-root",
+      "target": "orthobridge.forecasters:FoundationForecaster"
+    }
+  }
+}

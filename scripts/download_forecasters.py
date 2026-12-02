@@ -8,16 +8,20 @@ completely offline via ``--checkpoints-dir checkpoints``.
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import os
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+if importlib.util.find_spec("orthobridge") is None:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from orthobridge.forecasters import (
     DEFAULT_MODEL_IDS,
     DEFAULT_MODEL_REVISIONS,
     download_forecaster_checkpoint,
+    verify_forecaster_checkpoint,
 )
 
 
@@ -32,16 +36,20 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--output-dir",
+        "--model-root",
         type=Path,
-        default=ROOT / "checkpoints",
+        default=Path(os.environ.get("ORTHOBRIDGE_MODEL_ROOT", ROOT / "checkpoints")),
         help="Local root directory where <output-dir>/<model_key>/ snapshots are stored",
     )
+    parser.add_argument("--verify-only", action="store_true", help="Verify local file hashes offline")
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
     keys = [k.strip() for k in args.forecasters.split(",") if k.strip()]
+    if not keys:
+        raise ValueError("Select at least one forecaster")
     for key in keys:
         if key not in DEFAULT_MODEL_IDS:
             raise ValueError(
@@ -52,8 +60,9 @@ def main() -> None:
         repo_id = DEFAULT_MODEL_IDS[key]
         rev = DEFAULT_MODEL_REVISIONS[key]
         dest = args.output_dir / key
-        print(f"Downloading {key} ({repo_id} @ {rev}) -> {dest} ...")
-        saved = download_forecaster_checkpoint(key, dest, revision=rev)
+        print(f"{key} ({repo_id} @ {rev}) -> {dest}")
+        saved = (verify_forecaster_checkpoint(key, dest) if args.verify_only else
+                 download_forecaster_checkpoint(key, dest, revision=rev))
         print(f"  Verified local snapshot at {saved}")
 
     print(

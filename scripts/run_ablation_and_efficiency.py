@@ -1,7 +1,7 @@
 """Run component ablation and paired scan-vs-tree index efficiency (Section 6.3).
 
-Produces the two validation diagnostics reported in Section 6.3 (Figure 5c-d,
-Table 5, and Figure 6a-b) on the 6-dataset diagnostic panel:
+Produces the two validation diagnostics reported in Section 6.3 (Figure 8c-d,
+Table 6, and Figure 9a-b) on the 6-dataset diagnostic panel:
 1. Component ablation comparing ``ortho_base``, ``ortho_top1_hard``,
    ``ortho_fixed``, and ``ortho_calibrated`` alongside retrieval/seasonal anchors
    over the first 2 frozen validation origins and missing rates 10%, 30%, 50%.
@@ -16,6 +16,7 @@ import argparse
 from collections import defaultdict
 import csv
 import json
+from importlib.util import find_spec
 from pathlib import Path
 import statistics
 import sys
@@ -24,7 +25,8 @@ from time import perf_counter
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+if find_spec("orthobridge") is None:
+    sys.path.insert(0, str(ROOT / "src"))
 
 from orthobridge import OrthoBridgeIndex
 from orthobridge.baselines import build_fitted_method
@@ -57,7 +59,7 @@ def main() -> None:
     origins_cap = int(cfg.get("ablation_origins_per_dataset", 2))
     series_list = [load_benchmark_series(did, args.data_dir) for did in cfg["diagnostic_datasets"]]
 
-    # --- 1. Component Ablation (Figure 5c-d) ---
+    # --- 1. Component Ablation (Figure 8c-d) ---
     print("=== 1. Component Ablation (Validation Diagnostic Panel, Section 6.3) ===")
     ablation_scores: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)
 
@@ -99,11 +101,11 @@ def main() -> None:
         t_nmse = entry.get("tail_nmse", float("nan"))
         print(f"{method:20s}  {b_nmae:8.4f} / {b_nmse:7.4f}  {t_nmae:8.4f} / {t_nmse:7.4f}")
 
-    # --- 2. Paired Scan vs. Tree Runtime & Candidate-Pair Pruning (Table 5 & Figure 6a-b) ---
-    print("\n=== 2. Paired Scan vs. Tree Efficiency (r=0.3, 1 warmup + 5 repeats) ===")
+    # --- 2. Paired Scan vs. Tree Runtime & Candidate-Pair Pruning (Table 6 & Figure 9a-b) ---
     warmups = int(cfg.get("efficiency_warmups", 1))
     repeats = int(cfg["efficiency_repeats"])
     rate = float(cfg["efficiency_rate"])
+    print(f"\n=== 2. Paired Scan vs. Tree Efficiency (r={rate:g}, {warmups} warmups, {repeats} repeats) ===")
     rng = np.random.default_rng(int(cfg.get("efficiency_order_seed", 20261030)))
 
     total_fit_seconds = 0.0
@@ -114,8 +116,6 @@ def main() -> None:
         t_fit0 = perf_counter()
         index = OrthoBridgeIndex(prep.bank, period=prep.period)
         fit_sec = perf_counter() - t_fit0
-        index._ensure_tree()
-        tree_sec = float(index.build_diagnostics["tree_build_seconds"])
 
         origin = prep.validation_origins[0]
         for mode in ("block", "tail", "point"):
@@ -140,6 +140,9 @@ def main() -> None:
                     outputs[backend] = res
                     diag_by_backend[backend] = res.diagnostics
                 diff = float(np.max(np.abs(outputs["scan"].values - outputs["tree"].values)))
+                if (not np.isfinite(diff) or diff > 1e-10
+                        or diag_by_backend["scan"]["gaps"] != diag_by_backend["tree"]["gaps"]):
+                    raise ValueError(f"Scan/tree candidate or output mismatch on {prep.dataset_id}, {mode}, {origin}")
                 max_diff = max(max_diff, diff)
 
             per_query_rows.append({
@@ -157,6 +160,7 @@ def main() -> None:
             })
 
         # Include any lazily built reversed index if triggered by a leading gap.
+        tree_sec = float(index.build_diagnostics["tree_build_seconds"])
         if index._reverse is not None:
             fit_sec += float(index._reverse.build_diagnostics["reference_preparation_seconds"])
             tree_sec += float(index._reverse.build_diagnostics["tree_build_seconds"])
@@ -164,7 +168,7 @@ def main() -> None:
         total_tree_build_seconds += tree_sec
 
     print(
-        f"One-time 6-dataset preparation: fit={total_fit_seconds:.3f}s, "
+        f"One-time {len(series_list)}-dataset preparation: fit={total_fit_seconds:.3f}s, "
         f"tree_build={total_tree_build_seconds:.3f}s"
     )
     timing_summary = {
